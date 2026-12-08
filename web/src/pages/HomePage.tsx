@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { MessageKey } from "../i18n/keys";
 
@@ -33,6 +34,13 @@ export function HomePage() {
       <h1 className="text-3xl font-semibold text-white">
         {t("home.tagline" satisfies MessageKey)}
       </h1>
+      <p className="text-slate-300">{t("home.pitch" satisfies MessageKey)}</p>
+      <Link
+        to="/cadastro"
+        className="rounded-xl bg-amber-400 px-4 py-3 text-center text-base font-semibold text-slate-900 hover:bg-amber-300"
+      >
+        {t("home.cta" satisfies MessageKey)}
+      </Link>
       <section
         aria-label={t("home.apiLabel" satisfies MessageKey)}
         className="rounded-2xl border border-slate-700 bg-slate-900 p-4"

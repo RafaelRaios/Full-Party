@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import i18n from "../i18n";
+import { MemoryRouter } from "react-router-dom";
 import { HomePage } from "./HomePage";
 
 function renderHome() {
@@ -10,7 +11,9 @@ function renderHome() {
   });
   return render(
     <QueryClientProvider client={client}>
-      <HomePage />
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -68,4 +71,16 @@ test("shows an unavailable API status", async () => {
   await waitFor(() => {
     expect(screen.getByTestId("api-status")).toHaveTextContent("API indisponível no momento.");
   });
+});
+
+test("links to the signup", () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => new Promise(() => undefined)),
+  );
+  renderHome();
+  expect(screen.getByRole("link", { name: "Quero participar" })).toHaveAttribute(
+    "href",
+    "/cadastro",
+  );
 });
