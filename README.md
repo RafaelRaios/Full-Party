@@ -87,6 +87,15 @@ Web app (sem app nativo) que combate a solidão juntando pessoas de 20 a 35 anos
 
 Fluxo: celular → Cloudflare Pages (SPA) → `/api/*` pela Pages Function → Cloud Run (Go) → Neon pooled. Migrações vão pela URL direta do Neon.
 
+```mermaid
+flowchart LR
+  phone[Phone SPA] --> pages[Cloudflare Pages]
+  pages -->|"/api/*"| fn[Pages Function]
+  fn --> run[Cloud Run Go]
+  run --> neon[(Neon pooled)]
+  migrate[goose] --> neonDirect[(Neon direct)]
+```
+
 ---
 
 ## 5. Como recomeçar (passo a passo)

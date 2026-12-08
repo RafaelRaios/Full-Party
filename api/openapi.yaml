@@ -1,0 +1,40 @@
+openapi: 3.0.3
+info:
+  title: Full Party API
+  version: 0.1.0
+  description: HTTP API for the Full Party web app. Display name comes from APP_NAME.
+servers:
+  - url: /
+paths:
+  /healthz:
+    get:
+      operationId: getHealthz
+      summary: Liveness and database check
+      tags: [ops]
+      responses:
+        "200":
+          description: Process is up and the database answered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "503":
+          description: Process is up but the database did not answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status, app, database]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        app:
+          type: string
+        database:
+          type: string
+          enum: [up, down]
