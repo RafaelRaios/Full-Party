@@ -1,4 +1,7 @@
--- Teste de fumaça: insere um ciclo completo e confere visões e restrições.
+-- Teste de fumaça do esquema: insere um ciclo completo e confere visões e
+-- restrições. Cada verificação faz RAISE se falhar. Tudo roda numa transação
+-- desfeita no fim. Roda com psql (-v ON_ERROR_STOP=1) ou pelo teste Go em
+-- db/tests/schema_test.go, que ignora as linhas que começam com barra invertida.
 \set ON_ERROR_STOP on
 BEGIN;
 
@@ -54,30 +57,79 @@ INSERT INTO credit_ledger (user_id, delta, reason) VALUES
   ('00000000-0000-0000-0000-00000000000b', 4, 'purchase'),
   ('00000000-0000-0000-0000-00000000000b', -1, 'booking');
 
-\echo '--- rebooking (esperado: Ana true, Bia false, Caio false)'
-SELECT u.first_name, r.rebooked_30d FROM v_rebooking r JOIN users u ON u.id = r.user_id ORDER BY 1;
-\echo '--- conexões mútuas (esperado: 1 par)'
-SELECT count(*) FROM v_mutual_connections;
-\echo '--- saldo (esperado: Bia 3)'
-SELECT u.first_name, b.balance FROM v_credit_balance b JOIN users u ON u.id = b.user_id;
+-- Rebooking: só Ana reservou de novo.
+DO $$
+DECLARE got text;
+BEGIN
+    SELECT string_agg(u.first_name || '=' || r.rebooked_30d, ',' ORDER BY u.first_name)
+    INTO got FROM v_rebooking r JOIN users u ON u.id = r.user_id;
+    IF got IS DISTINCT FROM 'Ana=true,Bia=false,Caio=false' THEN
+        RAISE EXCEPTION 'v_rebooking: got %', got;
+    END IF;
+END $$;
+
+-- Conexões mútuas: um par (Ana e Bia).
+DO $$
+DECLARE got int;
+BEGIN
+    SELECT count(*) INTO got FROM v_mutual_connections;
+    IF got <> 1 THEN
+        RAISE EXCEPTION 'v_mutual_connections: got % pairs, want 1', got;
+    END IF;
+END $$;
+
+-- Saldo: Bia comprou 4 e usou 1.
+DO $$
+DECLARE got int;
+BEGIN
+    SELECT balance INTO got FROM v_credit_balance
+    WHERE user_id = '00000000-0000-0000-0000-00000000000b';
+    IF got IS DISTINCT FROM 3 THEN
+        RAISE EXCEPTION 'v_credit_balance: got %, want 3', got;
+    END IF;
+END $$;
 
 -- Restrições que precisam falhar.
-\set ON_ERROR_STOP off
-\echo '--- deve falhar: mesma pessoa em duas mesas na mesma rodada'
 INSERT INTO event_groups (id, matching_run_id, label)
 VALUES ('50000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000001', 'Mesa 2');
-SAVEPOINT s1;
-INSERT INTO group_members VALUES ('50000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001');
-ROLLBACK TO s1;
-\echo '--- deve falhar: segunda rodada publicada no mesmo evento'
-INSERT INTO matching_runs (event_id, algorithm_version, status)
-VALUES ('10000000-0000-0000-0000-000000000001', 'affinity-v1', 'published');
-ROLLBACK TO s1;
-\echo '--- deve falhar: assinatura sem intervalo'
-INSERT INTO products (kind, name, price_cents, currency) VALUES ('subscription', '{}', 3400, 'BRL');
-ROLLBACK TO s1;
-\echo '--- deve falhar: telefone fora do formato E.164'
-INSERT INTO users (phone_e164, first_name) VALUES ('11999990000', 'X');
-ROLLBACK TO s1;
+
+DO $$
+BEGIN
+    BEGIN
+        INSERT INTO group_members VALUES ('50000000-0000-0000-0000-000000000002',
+            '40000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001');
+    EXCEPTION WHEN unique_violation THEN RETURN;
+    END;
+    RAISE EXCEPTION 'expected failure: same person in two tables of one run';
+END $$;
+
+DO $$
+BEGIN
+    BEGIN
+        INSERT INTO matching_runs (event_id, algorithm_version, status)
+        VALUES ('10000000-0000-0000-0000-000000000001', 'affinity-v1', 'published');
+    EXCEPTION WHEN unique_violation THEN RETURN;
+    END;
+    RAISE EXCEPTION 'expected failure: second published run for one event';
+END $$;
+
+DO $$
+BEGIN
+    BEGIN
+        INSERT INTO products (kind, name, price_cents, currency)
+        VALUES ('subscription', '{}', 3400, 'BRL');
+    EXCEPTION WHEN check_violation THEN RETURN;
+    END;
+    RAISE EXCEPTION 'expected failure: subscription without billing interval';
+END $$;
+
+DO $$
+BEGIN
+    BEGIN
+        INSERT INTO users (phone_e164, first_name) VALUES ('11999990000', 'X');
+    EXCEPTION WHEN check_violation THEN RETURN;
+    END;
+    RAISE EXCEPTION 'expected failure: phone outside E.164';
+END $$;
 
 ROLLBACK;

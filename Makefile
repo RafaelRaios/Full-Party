@@ -16,7 +16,7 @@ test:
 	cd $(WEB_DIR) && npm test
 
 lint:
-	cd $(API_DIR) && go vet ./...
+	cd $(API_DIR) && test -z "$$(gofmt -l .)" && go vet ./... && go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
 	cd $(WEB_DIR) && npm run lint
 
 gen:
