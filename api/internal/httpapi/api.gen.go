@@ -11,7 +11,49 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/oapi-codegen/runtime"
 	strictnethttp "github.com/oapi-codegen/runtime/strictmiddleware/nethttp"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+)
+
+// Defines values for AcquisitionChannel.
+const (
+	AcquisitionChannelFacebook     AcquisitionChannel = "facebook"
+	AcquisitionChannelFriend       AcquisitionChannel = "friend"
+	AcquisitionChannelInstagram    AcquisitionChannel = "instagram"
+	AcquisitionChannelMessageGroup AcquisitionChannel = "message_group"
+	AcquisitionChannelOther        AcquisitionChannel = "other"
+	AcquisitionChannelPaidAds      AcquisitionChannel = "paid_ads"
+	AcquisitionChannelPoster       AcquisitionChannel = "poster"
+	AcquisitionChannelReddit       AcquisitionChannel = "reddit"
+	AcquisitionChannelSearch       AcquisitionChannel = "search"
+	AcquisitionChannelTiktok       AcquisitionChannel = "tiktok"
+	AcquisitionChannelVenue        AcquisitionChannel = "venue"
+)
+
+// Defines values for AnswerType.
+const (
+	AnswerTypeMulti  AnswerType = "multi"
+	AnswerTypeScale  AnswerType = "scale"
+	AnswerTypeSingle AnswerType = "single"
+)
+
+// Defines values for CityStatus.
+const (
+	CityStatusLive       CityStatus = "live"
+	CityStatusPlanned    CityStatus = "planned"
+	CityStatusValidating CityStatus = "validating"
+)
+
+// Defines values for FieldErrorCode.
+const (
+	FieldErrorCodeInvalid       FieldErrorCode = "invalid"
+	FieldErrorCodeMustAccept    FieldErrorCode = "must_accept"
+	FieldErrorCodeRequired      FieldErrorCode = "required"
+	FieldErrorCodeTooLong       FieldErrorCode = "too_long"
+	FieldErrorCodeTooMany       FieldErrorCode = "too_many"
+	FieldErrorCodeTooYoung      FieldErrorCode = "too_young"
+	FieldErrorCodeUnknownOption FieldErrorCode = "unknown_option"
 )
 
 // Defines values for HealthDatabase.
@@ -26,6 +68,71 @@ const (
 	HealthStatusOk       HealthStatus = "ok"
 )
 
+// Defines values for Locale.
+const (
+	LocaleEnUS Locale = "en-US"
+	LocalePtBR Locale = "pt-BR"
+)
+
+// Defines values for ProfileStage.
+const (
+	ProfileStageAfterFirstEvent  ProfileStage = "after_first_event"
+	ProfileStageAnytime          ProfileStage = "anytime"
+	ProfileStageBeforeFirstEvent ProfileStage = "before_first_event"
+	ProfileStageSignup           ProfileStage = "signup"
+)
+
+// Defines values for TimeBand.
+const (
+	TimeBandAfternoon    TimeBand = "afternoon"
+	TimeBandEveningEarly TimeBand = "evening_early"
+	TimeBandEveningLate  TimeBand = "evening_late"
+	TimeBandMorning      TimeBand = "morning"
+)
+
+// AcquisitionChannel defines model for AcquisitionChannel.
+type AcquisitionChannel string
+
+// AnswerType scale is a single choice among ordered options
+type AnswerType string
+
+// AvailabilitySlot defines model for AvailabilitySlot.
+type AvailabilitySlot struct {
+	TimeBand TimeBand `json:"timeBand"`
+
+	// Weekday 0 is Sunday
+	Weekday int `json:"weekday"`
+}
+
+// City defines model for City.
+type City struct {
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+
+	// Status planned cities take signups as a waitlist
+	Status   CityStatus `json:"status"`
+	Timezone string     `json:"timezone"`
+}
+
+// CityList defines model for CityList.
+type CityList struct {
+	Cities []City `json:"cities"`
+}
+
+// CityStatus planned cities take signups as a waitlist
+type CityStatus string
+
+// FieldError defines model for FieldError.
+type FieldError struct {
+	Code FieldErrorCode `json:"code"`
+
+	// Field Request field, or answers.<key> for a profile answer
+	Field string `json:"field"`
+}
+
+// FieldErrorCode defines model for FieldError.Code.
+type FieldErrorCode string
+
 // Health defines model for Health.
 type Health struct {
 	App      string         `json:"app"`
@@ -39,11 +146,108 @@ type HealthDatabase string
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// Locale defines model for Locale.
+type Locale string
+
+// LocalizedText Text by locale, such as {"pt-BR": "...", "en-US": "..."}
+type LocalizedText map[string]string
+
+// Problem defines model for Problem.
+type Problem struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// ProfileAnswer defines model for ProfileAnswer.
+type ProfileAnswer struct {
+	Key string `json:"key"`
+
+	// Values One value for single and scale; one or more for multi
+	Values []string `json:"values"`
+}
+
+// ProfileOption defines model for ProfileOption.
+type ProfileOption struct {
+	// Label Text by locale, such as {"pt-BR": "...", "en-US": "..."}
+	Label LocalizedText `json:"label"`
+	Value string        `json:"value"`
+}
+
+// ProfileQuestion defines model for ProfileQuestion.
+type ProfileQuestion struct {
+	// AnswerType scale is a single choice among ordered options
+	AnswerType AnswerType `json:"answerType"`
+	Key        string     `json:"key"`
+
+	// MaxChoices Only for multi; absent means no limit
+	MaxChoices *int            `json:"maxChoices,omitempty"`
+	Options    []ProfileOption `json:"options"`
+
+	// Prompt Text by locale, such as {"pt-BR": "...", "en-US": "..."}
+	Prompt LocalizedText `json:"prompt"`
+}
+
+// ProfileQuestionList defines model for ProfileQuestionList.
+type ProfileQuestionList struct {
+	Questions []ProfileQuestion `json:"questions"`
+}
+
+// ProfileStage defines model for ProfileStage.
+type ProfileStage string
+
+// SignupRequest defines model for SignupRequest.
+type SignupRequest struct {
+	// AcceptTerms Terms of use and privacy policy (LGPD)
+	AcceptTerms        bool                `json:"acceptTerms"`
+	AcquisitionChannel *AcquisitionChannel `json:"acquisitionChannel,omitempty"`
+	Answers            []ProfileAnswer     `json:"answers"`
+	Availability       []AvailabilitySlot  `json:"availability"`
+	BirthDate          openapi_types.Date  `json:"birthDate"`
+	CitySlug           string              `json:"citySlug"`
+
+	// Email E-mail or phone is required
+	Email     *string `json:"email,omitempty"`
+	FirstName string  `json:"firstName"`
+	Locale    Locale  `json:"locale"`
+
+	// Phone E.164, such as +5511912345678
+	Phone *string `json:"phone,omitempty"`
+}
+
+// SignupResponse defines model for SignupResponse.
+type SignupResponse struct {
+	// CityStatus planned cities take signups as a waitlist
+	CityStatus CityStatus         `json:"cityStatus"`
+	Id         openapi_types.UUID `json:"id"`
+}
+
+// TimeBand defines model for TimeBand.
+type TimeBand string
+
+// ValidationProblem defines model for ValidationProblem.
+type ValidationProblem struct {
+	Code    string       `json:"code"`
+	Errors  []FieldError `json:"errors"`
+	Message string       `json:"message"`
+}
+
+// SignupJSONRequestBody defines body for Signup for application/json ContentType.
+type SignupJSONRequestBody = SignupRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// Cities open for signup (live, validating, or planned as a waitlist)
+	// (GET /cities)
+	ListCities(w http.ResponseWriter, r *http.Request)
 	// Liveness and database check
 	// (GET /healthz)
 	GetHealthz(w http.ResponseWriter, r *http.Request)
+	// Active profile questions for one stage of the progressive profile
+	// (GET /profile-questions/{stage})
+	ListProfileQuestions(w http.ResponseWriter, r *http.Request, stage ProfileStage)
+	// Short signup plus the initial profile, in one request
+	// (POST /signup)
+	Signup(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -55,11 +259,64 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
+// ListCities operation middleware
+func (siw *ServerInterfaceWrapper) ListCities(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCities(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHealthz operation middleware
 func (siw *ServerInterfaceWrapper) GetHealthz(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealthz(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProfileQuestions operation middleware
+func (siw *ServerInterfaceWrapper) ListProfileQuestions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "stage" -------------
+	var stage ProfileStage
+
+	err = runtime.BindStyledParameterWithOptions("simple", "stage", r.PathValue("stage"), &stage, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stage", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProfileQuestions(w, r, stage)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Signup operation middleware
+func (siw *ServerInterfaceWrapper) Signup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Signup(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -189,9 +446,28 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc("GET "+options.BaseURL+"/cities", wrapper.ListCities)
 	m.HandleFunc("GET "+options.BaseURL+"/healthz", wrapper.GetHealthz)
+	m.HandleFunc("GET "+options.BaseURL+"/profile-questions/{stage}", wrapper.ListProfileQuestions)
+	m.HandleFunc("POST "+options.BaseURL+"/signup", wrapper.Signup)
 
 	return m
+}
+
+type ListCitiesRequestObject struct {
+}
+
+type ListCitiesResponseObject interface {
+	VisitListCitiesResponse(w http.ResponseWriter) error
+}
+
+type ListCities200JSONResponse CityList
+
+func (response ListCities200JSONResponse) VisitListCitiesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
 }
 
 type GetHealthzRequestObject struct {
@@ -219,11 +495,81 @@ func (response GetHealthz503JSONResponse) VisitGetHealthzResponse(w http.Respons
 	return json.NewEncoder(w).Encode(response)
 }
 
+type ListProfileQuestionsRequestObject struct {
+	Stage ProfileStage `json:"stage"`
+}
+
+type ListProfileQuestionsResponseObject interface {
+	VisitListProfileQuestionsResponse(w http.ResponseWriter) error
+}
+
+type ListProfileQuestions200JSONResponse ProfileQuestionList
+
+func (response ListProfileQuestions200JSONResponse) VisitListProfileQuestionsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type ListProfileQuestions400JSONResponse Problem
+
+func (response ListProfileQuestions400JSONResponse) VisitListProfileQuestionsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type SignupRequestObject struct {
+	Body *SignupJSONRequestBody
+}
+
+type SignupResponseObject interface {
+	VisitSignupResponse(w http.ResponseWriter) error
+}
+
+type Signup201JSONResponse SignupResponse
+
+func (response Signup201JSONResponse) VisitSignupResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type Signup409JSONResponse Problem
+
+func (response Signup409JSONResponse) VisitSignupResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type Signup422JSONResponse ValidationProblem
+
+func (response Signup422JSONResponse) VisitSignupResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// Cities open for signup (live, validating, or planned as a waitlist)
+	// (GET /cities)
+	ListCities(ctx context.Context, request ListCitiesRequestObject) (ListCitiesResponseObject, error)
 	// Liveness and database check
 	// (GET /healthz)
 	GetHealthz(ctx context.Context, request GetHealthzRequestObject) (GetHealthzResponseObject, error)
+	// Active profile questions for one stage of the progressive profile
+	// (GET /profile-questions/{stage})
+	ListProfileQuestions(ctx context.Context, request ListProfileQuestionsRequestObject) (ListProfileQuestionsResponseObject, error)
+	// Short signup plus the initial profile, in one request
+	// (POST /signup)
+	Signup(ctx context.Context, request SignupRequestObject) (SignupResponseObject, error)
 }
 
 type StrictHandlerFunc = strictnethttp.StrictHTTPHandlerFunc
@@ -255,6 +601,30 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// ListCities operation middleware
+func (sh *strictHandler) ListCities(w http.ResponseWriter, r *http.Request) {
+	var request ListCitiesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListCities(ctx, request.(ListCitiesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCities")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCitiesResponseObject); ok {
+		if err := validResponse.VisitListCitiesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetHealthz operation middleware
 func (sh *strictHandler) GetHealthz(w http.ResponseWriter, r *http.Request) {
 	var request GetHealthzRequestObject
@@ -272,6 +642,63 @@ func (sh *strictHandler) GetHealthz(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthzResponseObject); ok {
 		if err := validResponse.VisitGetHealthzResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListProfileQuestions operation middleware
+func (sh *strictHandler) ListProfileQuestions(w http.ResponseWriter, r *http.Request, stage ProfileStage) {
+	var request ListProfileQuestionsRequestObject
+
+	request.Stage = stage
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListProfileQuestions(ctx, request.(ListProfileQuestionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProfileQuestions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProfileQuestionsResponseObject); ok {
+		if err := validResponse.VisitListProfileQuestionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Signup operation middleware
+func (sh *strictHandler) Signup(w http.ResponseWriter, r *http.Request) {
+	var request SignupRequestObject
+
+	var body SignupJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.Signup(ctx, request.(SignupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Signup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SignupResponseObject); ok {
+		if err := validResponse.VisitSignupResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

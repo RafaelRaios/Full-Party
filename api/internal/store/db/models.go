@@ -234,6 +234,7 @@ type ProfileQuestion struct {
 	SortOrder       int32              `json:"sort_order"`
 	Active          bool               `json:"active"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	MaxChoices      pgtype.Int2        `json:"max_choices"`
 }
 
 type ProviderWebhookEvent struct {
