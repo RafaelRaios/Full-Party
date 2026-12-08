@@ -25,10 +25,6 @@ func main() {
 		log.Error("config", "err", err)
 		os.Exit(1)
 	}
-	if os.Getenv("K_SERVICE") != "" && cfg.EmailProvider == "log" {
-		log.Error("EMAIL_PROVIDER=log is not allowed in production")
-		os.Exit(1)
-	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

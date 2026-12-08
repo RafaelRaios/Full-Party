@@ -10,7 +10,7 @@ func (s *Server) GetHealthz(ctx context.Context, _ GetHealthzRequestObject) (Get
 		App:      s.cfg.AppName,
 		Database: HealthDatabaseUp,
 	}
-	if err := s.store.Ping(ctx); err != nil {
+	if err := s.repo.Ping(ctx); err != nil {
 		s.log.Error("health database ping failed", "err", err)
 		body.Status = HealthStatusDegraded
 		body.Database = HealthDatabaseDown

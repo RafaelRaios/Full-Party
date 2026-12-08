@@ -1,22 +1,28 @@
+// Package httpapi implements the HTTP handlers defined in openapi.yaml.
 package httpapi
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
-	"strings"
 
 	"github.com/RafaelRaios/Full-Party/api/internal/config"
-	"github.com/RafaelRaios/Full-Party/api/internal/store"
 )
 
-type Server struct {
-	cfg   config.Config
-	store *store.Store
-	log   *slog.Logger
+// Repository is what the handlers need from the database. The store package
+// implements it; tests use a fake.
+type Repository interface {
+	Ping(ctx context.Context) error
 }
 
-func New(cfg config.Config, st *store.Store, log *slog.Logger) *Server {
-	return &Server{cfg: cfg, store: st, log: log}
+type Server struct {
+	cfg  config.Config
+	repo Repository
+	log  *slog.Logger
+}
+
+func New(cfg config.Config, repo Repository, log *slog.Logger) *Server {
+	return &Server{cfg: cfg, repo: repo, log: log}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -25,27 +31,33 @@ func (s *Server) Handler() http.Handler {
 	return s.origin(h)
 }
 
+// origin rejects state-changing requests whose Origin header is not WEB_ORIGIN.
+// CORS headers are sent only in development: in production the front end and
+// the API share one address (Cloudflare Pages proxies /api), so CORS is unused.
 func (s *Server) origin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if s.cfg.WebOrigin != "" {
+		if !s.cfg.Production && s.cfg.WebOrigin != "" {
 			w.Header().Set("Access-Control-Allow-Origin", s.cfg.WebOrigin)
-			w.Header().Set("Vary", "Origin")
-		}
-		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
-			origin := r.Header.Get("Origin")
-			if origin != "" && s.cfg.WebOrigin != "" && !originAllowed(origin, s.cfg.WebOrigin) {
-				http.Error(w, "origin not allowed", http.StatusForbidden)
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE")
+			w.Header().Add("Vary", "Origin")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
 				return
 			}
 		}
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
+		if mutating(r.Method) && s.cfg.WebOrigin != "" && r.Header.Get("Origin") != s.cfg.WebOrigin {
+			http.Error(w, "origin not allowed", http.StatusForbidden)
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
-func originAllowed(origin, allowed string) bool {
-	return strings.TrimRight(origin, "/") == strings.TrimRight(allowed, "/")
+func mutating(method string) bool {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return false
+	}
+	return true
 }

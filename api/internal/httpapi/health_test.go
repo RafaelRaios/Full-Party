@@ -2,31 +2,14 @@ package httpapi_test
 
 import (
 	"encoding/json"
-	"io"
-	"log/slog"
+	"errors"
 	"net/http"
-	"net/http/httptest"
 	"testing"
-
-	"github.com/RafaelRaios/Full-Party/api/internal/config"
-	"github.com/RafaelRaios/Full-Party/api/internal/httpapi"
-	"github.com/RafaelRaios/Full-Party/api/internal/store"
-	"github.com/RafaelRaios/Full-Party/api/internal/testdb"
 )
 
 func TestGetHealthzOK(t *testing.T) {
-	ctx := t.Context()
-	st, err := store.New(ctx, testdb.URL(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(st.Close)
-
-	cfg := config.Config{AppName: "Roll Party", WebOrigin: "http://127.0.0.1:5173"}
-	h := httpapi.New(cfg, st, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
-	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
+	h := newHandler(t, devConfig(), &fakeRepo{})
+	rec := do(h, http.MethodGet, "/healthz", "", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
 	}
@@ -39,21 +22,57 @@ func TestGetHealthzOK(t *testing.T) {
 	}
 }
 
-func TestOriginRejectedOnMutatingRequest(t *testing.T) {
-	ctx := t.Context()
-	st, err := store.New(ctx, testdb.URL(t))
-	if err != nil {
-		t.Fatal(err)
+func TestGetHealthzDatabaseDown(t *testing.T) {
+	h := newHandler(t, devConfig(), &fakeRepo{pingErr: errors.New("boom")})
+	rec := do(h, http.MethodGet, "/healthz", "", nil)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status %d", rec.Code)
 	}
-	t.Cleanup(st.Close)
+	var body map[string]string
+	_ = json.Unmarshal(rec.Body.Bytes(), &body)
+	if body["status"] != "degraded" || body["database"] != "down" {
+		t.Fatalf("unexpected body %#v", body)
+	}
+}
 
-	cfg := config.Config{AppName: "Roll Party", WebOrigin: "http://127.0.0.1:5173"}
-	h := httpapi.New(cfg, st, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
-	req := httptest.NewRequest(http.MethodPost, "/healthz", nil)
-	req.Header.Set("Origin", "https://evil.example")
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusForbidden {
+func TestOriginRules(t *testing.T) {
+	cases := []struct {
+		name   string
+		origin string
+		want   int
+	}{
+		{"foreign origin", "https://evil.example", http.StatusForbidden},
+		{"missing origin", "", http.StatusForbidden},
+		{"web origin", "http://127.0.0.1:5173", http.StatusMethodNotAllowed},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHandler(t, devConfig(), &fakeRepo{})
+			rec := do(h, http.MethodPost, "/healthz", tc.origin, nil)
+			if rec.Code != tc.want {
+				t.Fatalf("status %d, want %d", rec.Code, tc.want)
+			}
+		})
+	}
+}
+
+func TestCORSOnlyInDevelopment(t *testing.T) {
+	dev := do(newHandler(t, devConfig(), &fakeRepo{}), http.MethodGet, "/healthz", "", nil)
+	if dev.Header().Get("Access-Control-Allow-Origin") != "http://127.0.0.1:5173" {
+		t.Fatal("expected CORS header in development")
+	}
+
+	cfg := devConfig()
+	cfg.Production = true
+	prod := do(newHandler(t, cfg, &fakeRepo{}), http.MethodGet, "/healthz", "", nil)
+	if got := prod.Header().Get("Access-Control-Allow-Origin"); got != "" {
+		t.Fatalf("unexpected CORS header in production: %q", got)
+	}
+}
+
+func TestPreflightInDevelopment(t *testing.T) {
+	rec := do(newHandler(t, devConfig(), &fakeRepo{}), http.MethodOptions, "/signup", "http://127.0.0.1:5173", nil)
+	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status %d", rec.Code)
 	}
 }
