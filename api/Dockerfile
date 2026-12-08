@@ -1,5 +1,5 @@
 # Built only in CI and deploy. Do not run Docker on the development machine.
-FROM golang:1.27-bookworm AS build
+FROM golang:1.27.4-bookworm AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
