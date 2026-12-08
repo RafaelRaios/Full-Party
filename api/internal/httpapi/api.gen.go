@@ -16,14 +16,14 @@ import (
 
 // Defines values for HealthDatabase.
 const (
-	Down HealthDatabase = "down"
-	Up   HealthDatabase = "up"
+	HealthDatabaseDown HealthDatabase = "down"
+	HealthDatabaseUp   HealthDatabase = "up"
 )
 
 // Defines values for HealthStatus.
 const (
-	Degraded HealthStatus = "degraded"
-	Ok       HealthStatus = "ok"
+	HealthStatusDegraded HealthStatus = "degraded"
+	HealthStatusOk       HealthStatus = "ok"
 )
 
 // Health defines model for Health.
