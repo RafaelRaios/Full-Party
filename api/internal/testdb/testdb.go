@@ -6,6 +6,7 @@
 package testdb
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -64,7 +65,7 @@ func Conn(t testing.TB) *pgx.Conn {
 	if err != nil {
 		t.Fatalf("connect to test database: %v", err)
 	}
-	t.Cleanup(func() { _ = conn.Close(t.Context()) })
+	t.Cleanup(func() { _ = conn.Close(context.Background()) })
 	return conn
 }
 

@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"slices"
@@ -27,7 +28,10 @@ func uniqueEmail(t *testing.T, st *store.Store) string {
 	t.Helper()
 	email := "test-" + rand.Text()[:12] + "@example.com"
 	t.Cleanup(func() {
-		_, _ = st.Pool.Exec(t.Context(), "DELETE FROM users WHERE email = $1", email)
+		// t.Context() is already canceled when cleanups run.
+		if _, err := st.Pool.Exec(context.Background(), "DELETE FROM users WHERE email = $1", email); err != nil {
+			t.Errorf("clean up test user: %v", err)
+		}
 	})
 	return email
 }
