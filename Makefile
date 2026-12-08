@@ -9,7 +9,7 @@ dev:
 	cd $(WEB_DIR) && npm run dev
 
 migrate:
-	cd $(API_DIR) && go run ./cmd/migrate up
+	cd $(API_DIR) && go run ./cmd/migrate -target dev up
 
 test:
 	cd $(API_DIR) && go test ./...

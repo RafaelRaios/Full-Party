@@ -1,5 +1,26 @@
 # Full Party: guia de reconstrução
 
+## Run locally (current state)
+
+What works today: a two-step signup at `/cadastro` (short form, then six tap-only profile questions) stored in Postgres through `POST /api/signup`. Login is not built yet.
+
+Needs Go 1.27.4+, Node 22+ and the Neon `dev` and `test` branches. No Docker. On Windows, use the PowerShell scripts in `scripts/`; elsewhere, `make`.
+
+```powershell
+Copy-Item api\.env.example api\.env   # fill in the Neon URLs; never commit it
+Copy-Item web\.env.example web\.env
+cd web; npm ci; cd ..
+.\scripts\migrate.ps1                 # applies api/migrations to the dev branch
+.\scripts\dev.ps1                     # API on :8080, web on http://127.0.0.1:5173
+.\scripts\test.ps1                    # Go tests (database tests use the test branch) + Vitest
+.\scripts\lint.ps1                    # gofmt, go vet, staticcheck, ESLint, Prettier, tsc
+.\scripts\gen.ps1                     # regenerate code from openapi.yaml and db/queries
+```
+
+Database tests read `TEST_DATABASE_URL` from `api/.env`. Without it, they are skipped locally and fail in CI. Migrate the `test` branch with `.\scripts\migrate.ps1 -Target test`.
+
+The rest of this file is the original rebuild spec, in Portuguese.
+
 Atualizado em 08/12/2026. Este arquivo resume tudo o que foi decidido e construído antes da perda do computador, e o que falta fazer. Ele serve para você e para o agente (Claude Code ou Cursor). O código ainda não existe neste repositório: só este README.
 
 Os anexos no fim trazem o guia do agente (CLAUDE.md) e o esquema completo do banco, já testado. **Faça commit e push deste arquivo hoje**, para ele não depender de nenhuma máquina.
