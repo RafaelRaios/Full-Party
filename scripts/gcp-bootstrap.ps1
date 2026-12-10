@@ -13,6 +13,7 @@ gcloud services enable run.googleapis.com artifactregistry.googleapis.com secret
 gcloud artifacts repositories create $Repo --repository-format=docker --location=$Region --description="Full Party API images"
 gcloud secrets create database-url --replication-policy=automatic
 gcloud secrets create email-api-key --replication-policy=automatic
+gcloud secrets create admin-token --replication-policy=automatic
 
 Write-Host "Created Artifact Registry repo '$Repo' in $Region."
-Write-Host "Add secret versions for database-url and email-api-key, then set GitHub vars/secrets listed in README section 6."
+Write-Host "Add secret versions for database-url, email-api-key and admin-token, then follow docs/migration-cloud-run.md."

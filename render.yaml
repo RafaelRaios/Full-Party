@@ -1,0 +1,31 @@
+# Render Blueprint for the demo API (free plan, no credit card).
+# Deploys are manual only: the deploy-api workflow runs migrations and then
+# calls the service's deploy hook. See docs/migration-cloud-run.md for the
+# move to Cloud Run once the project goes live.
+services:
+  - type: web
+    name: full-party-api
+    runtime: docker
+    rootDir: api
+    plan: free
+    # Closest Render region to the Neon database in sa-east-1. Cannot be changed later.
+    region: virginia
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: APP_ENV
+        value: demo
+      - key: APP_NAME
+        value: Roll Party
+      # No e-mail is sent yet (magic-link login is not built), so log is enough.
+      - key: EMAIL_PROVIDER
+        value: log
+      # Neon main branch, pooled URL (with -pooler). Typed in the Render dashboard.
+      - key: DATABASE_URL
+        sync: false
+      # Public address of the site, e.g. https://<project>.pages.dev
+      - key: WEB_ORIGIN
+        sync: false
+      # Read it in the Render dashboard to open /admin.
+      - key: ADMIN_TOKEN
+        generateValue: true

@@ -77,11 +77,12 @@ func writeProblem(w http.ResponseWriter, status int, code, message string) {
 }
 
 // origin rejects state-changing requests whose Origin header is not WEB_ORIGIN.
-// CORS headers are sent only in development: in production the front end and
-// the API share one address (Cloudflare Pages proxies /api), so CORS is unused.
+// CORS headers are sent only in development: once deployed (demo or production)
+// the front end and the API share one address (Cloudflare Pages proxies /api),
+// so CORS is unused.
 func (s *Server) origin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !s.cfg.Production && s.cfg.WebOrigin != "" {
+		if !s.cfg.Deployed && s.cfg.WebOrigin != "" {
 			w.Header().Set("Access-Control-Allow-Origin", s.cfg.WebOrigin)
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE")
