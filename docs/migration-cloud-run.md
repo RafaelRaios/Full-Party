@@ -5,8 +5,8 @@ Escrito em 10/12/2026. Hoje a API roda no **Render, plano grátis**, como demo p
 ## Como está hoje (demo)
 
 ```
-navegador ──► Cloudflare Pages (front + /api/*)
-                   │  Pages Function repassa /api/* para API_ORIGIN
+navegador ──► Cloudflare Worker full-party (front + /api/*)
+                   │  web/worker repassa /api/* para API_ORIGIN
                    ▼
               Render, plano free, região virginia (API em Go, Docker)
                    │  DATABASE_URL (pooled)
@@ -21,7 +21,7 @@ navegador ──► Cloudflare Pages (front + /api/*)
 ## O que não muda na migração
 
 - **Banco**: o mesmo Neon (`main`). Nada de exportar ou importar dados. As migrações são as mesmas (goose).
-- **Front e proxy**: o Cloudflare Pages e `web/functions/api/[[path]].ts` continuam iguais. Só muda o valor de `API_ORIGIN`.
+- **Front e proxy**: o Cloudflare Worker (`web/worker/`, `web/wrangler.jsonc`) continua igual. Só muda o valor de `API_ORIGIN`.
 - **Imagem**: o mesmo `api/Dockerfile`.
 - **Código**: nenhum. A API lê `PORT` (os dois definem) e `APP_ENV`.
 
@@ -65,8 +65,8 @@ Por isso a troca é **sem downtime e com volta imediata**: as duas APIs podem ro
 2. Testar direto: `https://<serviço>.run.app/healthz` deve responder 200.
 
 ### 4. Virar a chave
-1. No Cloudflare Pages: trocar `API_ORIGIN` da URL `onrender.com` para a URL `run.app`.
-2. Rodar o workflow **deploy-web** de novo (variável nova só vale em deploy novo).
+1. No Worker `full-party` (Cloudflare → Workers → Settings → Variables): trocar `API_ORIGIN` da URL `onrender.com` para a URL `run.app`.
+2. Salvar a variável já publica uma versão nova do Worker; conferir em Deployments.
 3. Testar no site: cadastro e `/admin` (com o token novo).
 
 **Voltar atrás**: devolver `API_ORIGIN` para a URL do Render e rodar deploy-web. O banco é o mesmo, então nada se perde.
@@ -78,4 +78,4 @@ Por isso a troca é **sem downtime e com volta imediata**: as duas APIs podem ro
 
 ## Alternativa considerada e descartada
 
-Reescrever a API como Pages Functions em TypeScript, tudo no Cloudflare, sem cartão e sem cold start. Foi descartada porque joga fora o back em Go e o pipeline do OpenAPI e do sqlc, que são o forte do projeto como portfólio.
+Reescrever a API em TypeScript dentro do próprio Worker, tudo no Cloudflare, sem cartão e sem cold start. Foi descartada porque joga fora o back em Go e o pipeline do OpenAPI e do sqlc, que são o forte do projeto como portfólio.

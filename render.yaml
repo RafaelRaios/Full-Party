@@ -23,7 +23,7 @@ services:
       # Neon main branch, pooled URL (with -pooler). Typed in the Render dashboard.
       - key: DATABASE_URL
         sync: false
-      # Public address of the site, e.g. https://<project>.pages.dev
+      # Public address of the site, https://full-party.rrcv2.workers.dev
       - key: WEB_ORIGIN
         sync: false
       # Read it in the Render dashboard to open /admin.

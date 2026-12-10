@@ -1,7 +1,7 @@
 import createClient from "openapi-fetch";
 import type { paths } from "./schema";
 
-// Same-origin by default: the Pages Function (prod) and the Vite proxy (dev)
+// Same-origin by default: the Cloudflare Worker (prod) and the Vite proxy (dev)
 // forward /api/* to the Go API. Resolved against the page origin so the URL is
 // always absolute (Node's fetch, used in tests, rejects relative URLs).
 const base = import.meta.env.VITE_API_BASE_URL ?? "/api";

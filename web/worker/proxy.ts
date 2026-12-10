@@ -1,11 +1,5 @@
-interface Env {
-  API_ORIGIN: string;
-}
-
-interface PagesContext {
-  request: Request;
-  env: Env;
-}
+// Forwards /api/* to the API (Render today, Cloud Run later) so the front end
+// and the API share one address: the SameSite=Lax session cookie then works.
 
 const hopByHop = new Set([
   "connection",
@@ -18,17 +12,24 @@ const hopByHop = new Set([
   "upgrade",
 ]);
 
-export async function onRequest(context: PagesContext): Promise<Response> {
-  const origin = context.env.API_ORIGIN;
-  if (!origin) {
+export function isApiPath(pathname: string): boolean {
+  return pathname === "/api" || pathname.startsWith("/api/");
+}
+
+export async function proxyToApi(
+  request: Request,
+  apiOrigin: string | undefined,
+  fetchFn: typeof fetch = fetch,
+): Promise<Response> {
+  if (!apiOrigin) {
     return new Response("API_ORIGIN is not set", { status: 500 });
   }
-  const incoming = new URL(context.request.url);
+  const incoming = new URL(request.url);
   const suffix = incoming.pathname.replace(/^\/api/, "") || "/";
-  const target = new URL(suffix + incoming.search, origin.replace(/\/$/, ""));
+  const target = new URL(suffix + incoming.search, apiOrigin.replace(/\/$/, ""));
 
   const headers = new Headers();
-  context.request.headers.forEach((value, key) => {
+  request.headers.forEach((value, key) => {
     if (!hopByHop.has(key.toLowerCase())) {
       headers.set(key, value);
     }
@@ -36,10 +37,10 @@ export async function onRequest(context: PagesContext): Promise<Response> {
   headers.set("X-Forwarded-Host", incoming.host);
   headers.set("X-Forwarded-Proto", incoming.protocol.replace(":", ""));
 
-  const upstream = await fetch(target.toString(), {
-    method: context.request.method,
+  const upstream = await fetchFn(target.toString(), {
+    method: request.method,
     headers,
-    body: ["GET", "HEAD"].includes(context.request.method) ? undefined : context.request.body,
+    body: ["GET", "HEAD"].includes(request.method) ? undefined : request.body,
     redirect: "manual",
   });
 

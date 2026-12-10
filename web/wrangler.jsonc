@@ -1,0 +1,18 @@
+// Cloudflare Worker for the web app: static assets (the Vite build) plus the
+// /api/* proxy in worker/index.ts. Deploy: `npx wrangler deploy` after
+// `npm run build` (Workers Builds or the deploy-web workflow).
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "full-party",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*"],
+  },
+  // API_ORIGIN (the Render URL) is set in the Cloudflare dashboard, so a
+  // deploy must not erase it.
+  "keep_vars": true,
+}

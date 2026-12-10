@@ -43,11 +43,11 @@ Full Party é um **web app** (sem app nativo) que combate a solidão juntando pe
 - **Sem Docker na máquina de desenvolvimento.** Nada de Docker Desktop nem Docker Compose. O `Dockerfile` da API existe, mas só o CI e o deploy constroem a imagem.
 - **Migrações**: `goose`, via `api/cmd/migrate`. Arquivos em `api/migrations/`.
 - **Hospedagem** (deploy só manual, via `workflow_dispatch`):
-  - Front: Cloudflare Pages. A Vercel está descartada (o plano grátis proíbe uso comercial).
+  - Front: **Cloudflare Workers com static assets** (Worker `full-party`, `web/wrangler.jsonc`; desde 10/12/2026, no lugar do Cloudflare Pages, que a Cloudflare deixou de recomendar para projetos novos). A Vercel está descartada (o plano grátis proíbe uso comercial).
   - API: **Render, plano grátis** (desde 10/12/2026, enquanto o projeto é demo e portfólio: sem cartão; dorme depois de 15 min sem tráfego). `render.yaml` na raiz. Se o projeto sair do papel, vai para o **Google Cloud Run** em `southamerica-east1` (perto do banco), seguindo `docs/migration-cloud-run.md`. O workflow `deploy-api-cloud-run.yml` já está pronto.
-  - **Front e API no mesmo endereço.** O front chama `/api/...`. Uma Pages Function (`web/functions/api/[[path]].ts`) repassa para a URL da API (Render hoje, Cloud Run depois; variável `API_ORIGIN` do Pages), preservando método, corpo, cookies e `Set-Cookie`, e enviando `X-Forwarded-Host` e `X-Forwarded-Proto`. Em desenvolvimento, o proxy do Vite faz o mesmo. Sem subdomínio `api.`, sem Worker separado, sem CORS em produção.
-  - Motivo: `pages.dev` e `onrender.com` (ou `run.app`) são sites diferentes, e o cookie `SameSite=Lax` não iria nas chamadas. O domain mapping do Cloud Run não existe em `southamerica-east1`.
-- **Domínio próprio**: necessário por causa do e-mail de login (o Resend exige domínio verificado com SPF e DKIM). Compra só depois de testar o nome com o público. Até lá, o app roda em `<projeto>.pages.dev`.
+  - **Front e API no mesmo endereço.** O front chama `/api/...`. O Worker (`web/worker/`) atende `/api/*` e repassa para a URL da API (Render hoje, Cloud Run depois; variável `API_ORIGIN` do Worker); o resto sai dos static assets, com `index.html` para rotas desconhecidas (SPA), preservando método, corpo, cookies e `Set-Cookie`, e enviando `X-Forwarded-Host` e `X-Forwarded-Proto`. Em desenvolvimento, o proxy do Vite faz o mesmo. Sem subdomínio `api.`, sem segundo Worker, sem CORS em produção.
+  - Motivo: `workers.dev` e `onrender.com` (ou `run.app`) são sites diferentes, e o cookie `SameSite=Lax` não iria nas chamadas. O domain mapping do Cloud Run não existe em `southamerica-east1`.
+- **Domínio próprio**: necessário por causa do e-mail de login (o Resend exige domínio verificado com SPF e DKIM). Compra só depois de testar o nome com o público. Até lá, o app roda em `full-party.rrcv2.workers.dev`.
 - **E-mail**: Resend em produção (`EMAIL_PROVIDER=resend`). Em desenvolvimento, `EMAIL_PROVIDER=log`: o link aparece no log. Produção se recusa a subir com `log`. Na demo (`APP_ENV=demo`), `log` é permitido porque nenhum e-mail é enviado ainda.
 - **Ambientes** (`APP_ENV`): `development` (máquina local, com CORS), `demo` (Render; exige `WEB_ORIGIN`, sem CORS) e `production` (usuários reais; exige também e-mail de verdade). Sem `APP_ENV`, o Cloud Run (variável `K_SERVICE`) conta como `production`.
 
@@ -76,7 +76,7 @@ Full Party é um **web app** (sem app nativo) que combate a solidão juntando pe
 | `TEST_DATABASE_URL` | `api/.env` (branch `test`) | Testes locais; sem ela, testes de banco são pulados com aviso (no CI, falham) |
 | `EMAIL_PROVIDER` | `api/.env` = `log`; produção = `resend` | Envio do link mágico |
 | `RESEND_API_KEY` | Secret Manager `email-api-key` | Só produção |
-| `API_ORIGIN` | Variável do Cloudflare Pages | URL da API (Render hoje) para a Pages Function |
+| `API_ORIGIN` | Variável do Worker no painel da Cloudflare (`keep_vars`) | URL da API (Render hoje) para o proxy `/api` |
 | `WEB_ORIGIN` | Variável do GitHub; painel do Render / Cloud Run | Origem aceita no cabeçalho `Origin` |
 | `APP_ENV` | `api/.env` = `development`; Render = `demo` | Regras de cada ambiente |
 | `ADMIN_TOKEN` | `api/.env`; gerado pelo Render (demo); Secret Manager `admin-token` (Cloud Run) | Libera `/admin`; vazio desliga |
@@ -114,7 +114,8 @@ api/
   openapi.yaml
   Dockerfile        multi-stage, distroless/static, não-root
 web/
-  functions/api/[[path]].ts   proxy para a API (Render ou Cloud Run)
+  worker/           Worker da Cloudflare: proxy /api para a API (Render ou Cloud Run)
+  wrangler.jsonc    configuração do Worker (static assets + proxy)
   src/api           cliente tipado + schema.d.ts gerado
   src/i18n          configuração e catálogos pt-BR / en-US
   src/pages, src/components

@@ -79,14 +79,14 @@ Web app (sem app nativo) que combate a solidão juntando pessoas de 20 a 35 anos
 - **API:** Go com `net/http`, `GET /healthz` checando o banco, logs JSON com `slog`, desligamento gracioso. Testada contra o Neon.
 - **Contrato:** `api/openapi.yaml` gerando servidor Go (`oapi-codegen`, modo strict) e tipos TS (`openapi-typescript` + `openapi-fetch`).
 - **CI:** `api.yml` e `web.yml` com filtros de caminho (escritos, nunca rodaram).
-- **Deploy:** `deploy-api.yml` (Cloud Run) e `deploy-web.yml` (Cloudflare Pages), só manuais. Nunca rodaram. (Em 10/12/2026 a API da demo passou para o Render; o Cloud Run ficou em `deploy-api-cloud-run.yml`.)
+- **Deploy:** `deploy-api.yml` (Cloud Run) e `deploy-web.yml` (Cloudflare Pages), só manuais. Nunca rodaram. (Em 10/12/2026 a API da demo passou para o Render, o Cloud Run ficou em `deploy-api-cloud-run.yml` e o front passou do Pages para um Cloudflare Worker.)
 - **Dockerfile** multi-stage, `distroless/static`, usuário não-root.
 - **Docs:** README em inglês para portfólio (com diagrama Mermaid) e CLAUDE.md em português.
 - Detalhe técnico que vale repetir: o TypeScript teve de ficar em `~5.9`, porque `openapi-typescript` e `typescript-eslint` ainda não aceitavam TS 6/7 (nov/2026). Conferir de novo.
 
 ### Correções decididas em 14/11 que a versão perdida ainda **não** tinha
 1. **Sem Docker na sua máquina.** Desenvolvimento no branch `dev` do Neon; testes no branch `test`; no CI, serviço `postgres:18`. O `Dockerfile` só é construído no CI e no deploy.
-2. **Front e API no mesmo endereço.** Uma Pages Function (`web/functions/api/[[path]].ts`) repassa `/api/*` para o Cloud Run. Sem subdomínio `api.`, sem Worker separado, sem CORS em produção.
+2. **Front e API no mesmo endereço.** Uma Pages Function (`web/functions/api/[[path]].ts`) repassa `/api/*` para o Cloud Run (hoje é o Worker em `web/worker/`, repassando para o Render). Sem subdomínio `api.`, sem segundo Worker, sem CORS em produção.
 3. **Domínio próprio:** necessário por causa do e-mail de login (o Resend exige domínio verificado). Compra só depois de fechar o nome.
 4. **Nomes de variável únicos:** `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `TEST_DATABASE_URL`, só em `api/.env`. Nada de `.env.local`.
 5. **E-mail:** Resend.
@@ -97,8 +97,8 @@ Web app (sem app nativo) que combate a solidão juntando pessoas de 20 a 35 anos
 
 | Parte | Serviço | Plano grátis (verificado em nov/2026) | Observação |
 |---|---|---|---|
-| Front | Cloudflare Pages | Banda ilimitada, 500 builds/mês, uso comercial permitido | A Vercel grátis proíbe uso comercial |
-| Proxy `/api` | Pages Functions | 100 mil requisições/dia (cota do Workers) | Sobra para a validação |
+| Front | Cloudflare Workers (static assets) | Assets grátis e ilimitados; uso comercial permitido | A Vercel grátis proíbe uso comercial |
+| Proxy `/api` | O mesmo Worker | 100 mil requisições/dia | Só `/api/*` executa código; o resto não conta |
 | API (demo) | Render, plano free (`virginia`) | 750 h/mês; dorme após 15 min | Sem cartão; primeira visita leva ~1 min |
 | API (depois) | Google Cloud Run (`southamerica-east1`) | 2 milhões de requisições/mês; escala a zero | Exige cartão na conta de cobrança; criar alerta de orçamento de US$ 1. Ver `docs/migration-cloud-run.md` |
 | Banco | Neon (`sa-east-1`) | 1 GB por projeto, 100 CU-horas/mês, 10 branches | Escala a zero; sem cartão |
@@ -107,12 +107,12 @@ Web app (sem app nativo) que combate a solidão juntando pessoas de 20 a 35 anos
 | CI | GitHub Actions | Cota grátis do GitHub | Testes com `postgres:18` |
 | Domínio | Cloudflare Registrar | Não é grátis | Cerca de US$ 10/ano para `.com` (confirmar na compra). Único custo previsto |
 
-Fluxo: celular → Cloudflare Pages (SPA) → `/api/*` pela Pages Function → Render (Go; Cloud Run depois) → Neon pooled. Migrações vão pela URL direta do Neon.
+Fluxo: celular → Cloudflare Worker (SPA nos static assets) → `/api/*` pelo proxy do Worker → Render (Go; Cloud Run depois) → Neon pooled. Migrações vão pela URL direta do Neon.
 
 ```mermaid
 flowchart LR
-  phone[Phone SPA] --> pages[Cloudflare Pages]
-  pages -->|"/api/*"| fn[Pages Function]
+  phone[Phone SPA] --> pages[Cloudflare Worker assets]
+  pages -->|"/api/*"| fn[Worker proxy]
   fn --> run[Render Go API]
   run --> neon[(Neon pooled)]
   migrate[goose] --> neonDirect[(Neon direct)]
@@ -163,8 +163,8 @@ Objetivo: app no ar sem custo, para portfólio e para mostrar ao sócio. Nada de
 | 2 | URL direta do Neon `main` → secret `DATABASE_URL_UNPOOLED` | GitHub |
 | 3 | Conta grátis no Render; New → Blueprint apontando para este repositório (`render.yaml`); no painel, `DATABASE_URL` (pooled do `main`) e `WEB_ORIGIN` | Render |
 | 4 | Deploy hook do serviço (Settings → Deploy Hook) → secret `RENDER_DEPLOY_HOOK_URL` | GitHub |
-| 5 | Conta grátis no Cloudflare; projeto Pages; token só com "Cloudflare Pages: Edit" → secrets `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`; variáveis `CLOUDFLARE_PAGES_PROJECT` e `WEB_ORIGIN`; no Pages, variável `API_ORIGIN` = URL `onrender.com` | Cloudflare / GitHub |
-| 6 | Rodar os workflows **deploy-api** e **deploy-web** | GitHub Actions |
+| 5 | Worker `full-party` na Cloudflare (feito: `https://full-party.rrcv2.workers.dev`). Workers Builds ligado ao GitHub: root `web`, build `npm run build`, deploy `npx wrangler deploy`, branch `main`. No Worker, variável `API_ORIGIN` = URL `onrender.com`. Variável `WEB_ORIGIN` no GitHub e no Render = `https://full-party.rrcv2.workers.dev` | Cloudflare / GitHub |
+| 6 | Rodar o workflow **deploy-api**. O front publica sozinho pelo Workers Builds (ou rode **deploy-web**, que precisa dos secrets `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN`) | GitHub Actions |
 
 ### Contas e segredos para o lançamento (quando sair do papel; ver `docs/migration-cloud-run.md`)
 | # | Item | Onde fica | Responsável |
@@ -177,7 +177,7 @@ Objetivo: app no ar sem custo, para portfólio e para mostrar ao sócio. Nada de
 | 6 | Variáveis no GitHub: `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_ARTIFACT_REPO`; secrets: `GCP_SERVICE_ACCOUNT`, `GCP_WORKLOAD_IDENTITY_PROVIDER` (restrito a `RafaelRaios/Full-Party` e ao environment `production`) | GitHub | Rafael |
 | 7 | Fechar o nome (seção 1) e comprar o domínio | Cloudflare Registrar | Rafael |
 | 8 | Resend: verificar o domínio (DNS na Cloudflare), chave só de envio → Secret Manager `email-api-key` | Resend / Google | Rafael |
-| 9 | Projeto no Cloudflare Pages; token só com "Cloudflare Pages: Edit"; `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_PAGES_PROJECT` no GitHub; `API_ORIGIN` como variável do Pages | Cloudflare / GitHub | Rafael |
+| 9 | Worker na Cloudflare (já existe); se usar o deploy-web, token só com "Workers Scripts: Edit", `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` no GitHub; `API_ORIGIN` como variável do Worker | Cloudflare / GitHub | Rafael |
 | 10 | `WEB_ORIGIN` = endereço público do site | GitHub / Cloud Run | Rafael |
 
 Depois (Etapa 3): chaves do Stripe e do Mercado Pago com segredos de webhook, provedor de SMS. A verificação de conta do Stripe e do Mercado Pago pode levar dias e pede CNPJ: vale começar cedo.
@@ -263,11 +263,11 @@ Full Party é um **web app** (sem app nativo) que combate a solidão juntando pe
 - **Sem Docker na máquina de desenvolvimento.** Nada de Docker Desktop nem Docker Compose. O `Dockerfile` da API existe, mas só o CI e o deploy constroem a imagem.
 - **Migrações**: `goose`, via `api/cmd/migrate`. Arquivos em `api/migrations/`.
 - **Hospedagem** (deploy só manual, via `workflow_dispatch`):
-  - Front: Cloudflare Pages. A Vercel está descartada (o plano grátis proíbe uso comercial).
+  - Front: **Cloudflare Workers com static assets** (Worker `full-party`, `web/wrangler.jsonc`; desde 10/12/2026, no lugar do Cloudflare Pages, que a Cloudflare deixou de recomendar para projetos novos). A Vercel está descartada (o plano grátis proíbe uso comercial).
   - API: **Render, plano grátis** (desde 10/12/2026, enquanto o projeto é demo e portfólio: sem cartão; dorme depois de 15 min sem tráfego). `render.yaml` na raiz. Se o projeto sair do papel, vai para o **Google Cloud Run** em `southamerica-east1` (perto do banco), seguindo `docs/migration-cloud-run.md`. O workflow `deploy-api-cloud-run.yml` já está pronto.
-  - **Front e API no mesmo endereço.** O front chama `/api/...`. Uma Pages Function (`web/functions/api/[[path]].ts`) repassa para a URL da API (Render hoje, Cloud Run depois; variável `API_ORIGIN` do Pages), preservando método, corpo, cookies e `Set-Cookie`, e enviando `X-Forwarded-Host` e `X-Forwarded-Proto`. Em desenvolvimento, o proxy do Vite faz o mesmo. Sem subdomínio `api.`, sem Worker separado, sem CORS em produção.
-  - Motivo: `pages.dev` e `onrender.com` (ou `run.app`) são sites diferentes, e o cookie `SameSite=Lax` não iria nas chamadas. O domain mapping do Cloud Run não existe em `southamerica-east1`.
-- **Domínio próprio**: necessário por causa do e-mail de login (o Resend exige domínio verificado com SPF e DKIM). Compra só depois de testar o nome com o público. Até lá, o app roda em `<projeto>.pages.dev`.
+  - **Front e API no mesmo endereço.** O front chama `/api/...`. O Worker (`web/worker/`) atende `/api/*` e repassa para a URL da API (Render hoje, Cloud Run depois; variável `API_ORIGIN` do Worker); o resto sai dos static assets, com `index.html` para rotas desconhecidas (SPA), preservando método, corpo, cookies e `Set-Cookie`, e enviando `X-Forwarded-Host` e `X-Forwarded-Proto`. Em desenvolvimento, o proxy do Vite faz o mesmo. Sem subdomínio `api.`, sem segundo Worker, sem CORS em produção.
+  - Motivo: `workers.dev` e `onrender.com` (ou `run.app`) são sites diferentes, e o cookie `SameSite=Lax` não iria nas chamadas. O domain mapping do Cloud Run não existe em `southamerica-east1`.
+- **Domínio próprio**: necessário por causa do e-mail de login (o Resend exige domínio verificado com SPF e DKIM). Compra só depois de testar o nome com o público. Até lá, o app roda em `full-party.rrcv2.workers.dev`.
 - **E-mail**: Resend em produção (`EMAIL_PROVIDER=resend`). Em desenvolvimento, `EMAIL_PROVIDER=log`: o link aparece no log. Produção se recusa a subir com `log`. Na demo (`APP_ENV=demo`), `log` é permitido porque nenhum e-mail é enviado ainda.
 - **Ambientes** (`APP_ENV`): `development` (máquina local, com CORS), `demo` (Render; exige `WEB_ORIGIN`, sem CORS) e `production` (usuários reais; exige também e-mail de verdade). Sem `APP_ENV`, o Cloud Run (variável `K_SERVICE`) conta como `production`.
 
@@ -295,7 +295,7 @@ Full Party é um **web app** (sem app nativo) que combate a solidão juntando pe
 | `TEST_DATABASE_URL` | `api/.env` (branch `test`) | Testes locais; sem ela, testes de banco são pulados com aviso (no CI, falham) |
 | `EMAIL_PROVIDER` | `api/.env` = `log`; produção = `resend` | Envio do link mágico |
 | `RESEND_API_KEY` | Secret Manager `email-api-key` | Só produção |
-| `API_ORIGIN` | Variável do Cloudflare Pages | URL da API (Render hoje) para a Pages Function |
+| `API_ORIGIN` | Variável do Worker no painel da Cloudflare (`keep_vars`) | URL da API (Render hoje) para o proxy `/api` |
 | `WEB_ORIGIN` | Variável do GitHub; painel do Render / Cloud Run | Origem aceita no cabeçalho `Origin` |
 | `APP_ENV` | `api/.env` = `development`; Render = `demo` | Regras de cada ambiente |
 | `ADMIN_TOKEN` | `api/.env`; gerado pelo Render (demo); Secret Manager `admin-token` (Cloud Run) | Libera `/admin`; vazio desliga |
@@ -333,7 +333,8 @@ api/
   openapi.yaml
   Dockerfile        multi-stage, distroless/static, não-root
 web/
-  functions/api/[[path]].ts   proxy para a API (Render ou Cloud Run)
+  worker/           Worker da Cloudflare: proxy /api para a API (Render ou Cloud Run)
+  wrangler.jsonc    configuração do Worker (static assets + proxy)
   src/api           cliente tipado + schema.d.ts gerado
   src/i18n          configuração e catálogos pt-BR / en-US
   src/pages, src/components
