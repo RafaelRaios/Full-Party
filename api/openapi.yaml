@@ -1,0 +1,305 @@
+openapi: 3.0.3
+info:
+  title: Full Party API
+  version: 0.2.0
+  description: HTTP API for the Full Party web app. Display name comes from APP_NAME.
+servers:
+  - url: /
+paths:
+  /healthz:
+    get:
+      operationId: getHealthz
+      summary: Liveness and database check
+      tags: [ops]
+      responses:
+        "200":
+          description: Process is up and the database answered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "503":
+          description: Process is up but the database did not answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /cities:
+    get:
+      operationId: listCities
+      summary: Cities open for signup (live, validating, or planned as a waitlist)
+      tags: [signup]
+      responses:
+        "200":
+          description: Cities, the ones already running first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CityList"
+  /profile-questions/{stage}:
+    get:
+      operationId: listProfileQuestions
+      summary: Active profile questions for one stage of the progressive profile
+      tags: [signup]
+      parameters:
+        - name: stage
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ProfileStage"
+      responses:
+        "200":
+          description: Questions in display order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileQuestionList"
+        "400":
+          description: Unknown stage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /signup:
+    post:
+      operationId: signup
+      summary: Short signup plus the initial profile, in one request
+      tags: [signup]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupRequest"
+      responses:
+        "201":
+          description: Person registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignupResponse"
+        "409":
+          description: E-mail or phone already registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblem"
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status, app, database]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        app:
+          type: string
+        database:
+          type: string
+          enum: [up, down]
+    CityStatus:
+      type: string
+      description: planned cities take signups as a waitlist
+      enum: [planned, validating, live]
+    City:
+      type: object
+      required: [slug, name, timezone, status]
+      properties:
+        slug:
+          type: string
+          example: sao-paulo
+        name:
+          type: string
+        timezone:
+          type: string
+          example: America/Sao_Paulo
+        status:
+          $ref: "#/components/schemas/CityStatus"
+    CityList:
+      type: object
+      required: [cities]
+      properties:
+        cities:
+          type: array
+          items:
+            $ref: "#/components/schemas/City"
+    ProfileStage:
+      type: string
+      enum: [signup, before_first_event, after_first_event, anytime]
+    AnswerType:
+      type: string
+      description: scale is a single choice among ordered options
+      enum: [single, multi, scale]
+    LocalizedText:
+      type: object
+      description: 'Text by locale, such as {"pt-BR": "...", "en-US": "..."}'
+      additionalProperties:
+        type: string
+    ProfileOption:
+      type: object
+      required: [value, label]
+      properties:
+        value:
+          type: string
+        label:
+          $ref: "#/components/schemas/LocalizedText"
+    ProfileQuestion:
+      type: object
+      required: [key, answerType, prompt, options]
+      properties:
+        key:
+          type: string
+          example: table_vibe
+        answerType:
+          $ref: "#/components/schemas/AnswerType"
+        prompt:
+          $ref: "#/components/schemas/LocalizedText"
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileOption"
+        maxChoices:
+          type: integer
+          description: Only for multi; absent means no limit
+    ProfileQuestionList:
+      type: object
+      required: [questions]
+      properties:
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileQuestion"
+    TimeBand:
+      type: string
+      enum: [morning, afternoon, evening_early, evening_late]
+    AvailabilitySlot:
+      type: object
+      required: [weekday, timeBand]
+      properties:
+        weekday:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: 0 is Sunday
+        timeBand:
+          $ref: "#/components/schemas/TimeBand"
+    ProfileAnswer:
+      type: object
+      required: [key, values]
+      properties:
+        key:
+          type: string
+        values:
+          type: array
+          description: One value for single and scale; one or more for multi
+          items:
+            type: string
+    AcquisitionChannel:
+      type: string
+      enum:
+        [
+          poster,
+          reddit,
+          instagram,
+          facebook,
+          tiktok,
+          message_group,
+          friend,
+          venue,
+          paid_ads,
+          search,
+          other,
+        ]
+    Locale:
+      type: string
+      enum: [pt-BR, en-US]
+    SignupRequest:
+      type: object
+      required: [firstName, citySlug, birthDate, availability, answers, locale, acceptTerms]
+      properties:
+        firstName:
+          type: string
+        email:
+          type: string
+          description: E-mail or phone is required
+        phone:
+          type: string
+          description: E.164, such as +5511912345678
+        citySlug:
+          type: string
+        birthDate:
+          type: string
+          format: date
+        availability:
+          type: array
+          items:
+            $ref: "#/components/schemas/AvailabilitySlot"
+        answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileAnswer"
+        acquisitionChannel:
+          $ref: "#/components/schemas/AcquisitionChannel"
+        locale:
+          $ref: "#/components/schemas/Locale"
+        acceptTerms:
+          type: boolean
+          description: Terms of use and privacy policy (LGPD)
+    SignupResponse:
+      type: object
+      required: [id, cityStatus]
+      properties:
+        id:
+          type: string
+          format: uuid
+        cityStatus:
+          $ref: "#/components/schemas/CityStatus"
+    Problem:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: contact_taken
+        message:
+          type: string
+    FieldError:
+      type: object
+      required: [field, code]
+      properties:
+        field:
+          type: string
+          description: Request field, or answers.<key> for a profile answer
+          example: email
+        code:
+          type: string
+          enum:
+            [
+              required,
+              invalid,
+              too_long,
+              too_young,
+              unknown_option,
+              too_many,
+              must_accept,
+            ]
+    ValidationProblem:
+      type: object
+      required: [code, message, errors]
+      properties:
+        code:
+          type: string
+          example: invalid_fields
+        message:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldError"
