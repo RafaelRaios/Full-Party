@@ -63,7 +63,7 @@ func TestCORSOnlyInDevelopment(t *testing.T) {
 	}
 
 	cfg := devConfig()
-	cfg.Production = true
+	cfg.Deployed = true
 	prod := do(newHandler(t, cfg, &fakeRepo{}), http.MethodGet, "/healthz", "", nil)
 	if got := prod.Header().Get("Access-Control-Allow-Origin"); got != "" {
 		t.Fatalf("unexpected CORS header in production: %q", got)
