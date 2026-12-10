@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Full Party API
-  version: 0.2.0
+  version: 0.3.0
   description: HTTP API for the Full Party web app. Display name comes from APP_NAME.
 servers:
   - url: /
@@ -90,7 +90,179 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ValidationProblem"
+  /admin/signups:
+    get:
+      operationId: adminListSignups
+      summary: Latest signups with availability and profile answers (newest first, at most 500)
+      tags: [admin]
+      responses:
+        "200":
+          description: Signups
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignupSummaryList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /admin/venues:
+    get:
+      operationId: adminListVenues
+      summary: Venues of every city
+      tags: [admin]
+      responses:
+        "200":
+          description: Venues, by city and name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VenueList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: adminCreateVenue
+      summary: Add a venue (bar, café, board game bar) to a city
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VenueInput"
+      responses:
+        "201":
+          description: Venue created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Venue"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          description: Invalid fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblem"
+  /admin/series:
+    get:
+      operationId: adminListSeries
+      summary: Weekly time slot of each city
+      tags: [admin]
+      responses:
+        "200":
+          description: Series, by city
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeriesList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: adminCreateSeries
+      summary: Set the weekly time slot of a city (one active slot per city)
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SeriesInput"
+      responses:
+        "201":
+          description: Series created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Series"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: The city already has an active weekly slot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblem"
+  /admin/series/{seriesId}/events:
+    post:
+      operationId: adminCreateEvent
+      summary: Schedule one meetup of a weekly series on a given date
+      tags: [admin]
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventInput"
+      responses:
+        "201":
+          description: Event created, open for bookings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Event"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Unknown series
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: The series already has a meetup at that time
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Invalid fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationProblem"
+  /admin/events:
+    get:
+      operationId: adminListEvents
+      summary: Meetups from 30 days ago onward, soonest first
+      tags: [admin]
+      responses:
+        "200":
+          description: Events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 components:
+  securitySchemes:
+    adminToken:
+      type: http
+      scheme: bearer
+      description: >-
+        ADMIN_TOKEN from the API environment, required by every /admin path
+        (enforced by middleware, not declared per operation). Without a
+        configured token, /admin answers 404.
+  responses:
+    Unauthorized:
+      description: Missing or wrong admin token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Problem"
   schemas:
     Health:
       type: object
@@ -289,6 +461,9 @@ components:
               unknown_option,
               too_many,
               must_accept,
+              out_of_range,
+              wrong_weekday,
+              in_past,
             ]
     ValidationProblem:
       type: object
@@ -303,3 +478,262 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FieldError"
+    SignupSummary:
+      type: object
+      required: [id, firstName, citySlug, cityName, createdAt, availability, answers]
+      properties:
+        id:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        citySlug:
+          type: string
+        cityName:
+          type: string
+        age:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        availability:
+          type: array
+          items:
+            $ref: "#/components/schemas/AvailabilitySlot"
+        answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileAnswer"
+        acquisitionChannel:
+          $ref: "#/components/schemas/AcquisitionChannel"
+    SignupSummaryList:
+      type: object
+      required: [signups]
+      properties:
+        signups:
+          type: array
+          items:
+            $ref: "#/components/schemas/SignupSummary"
+    VenueKind:
+      type: string
+      enum: [board_game_bar, bar, restaurant, cafe, park, gym, studio, other]
+    VenueInput:
+      type: object
+      required: [citySlug, name, kind]
+      properties:
+        citySlug:
+          type: string
+        name:
+          type: string
+        kind:
+          $ref: "#/components/schemas/VenueKind"
+        neighborhood:
+          type: string
+        address:
+          type: string
+        notes:
+          type: string
+          description: Internal notes, such as who to talk to and how many tables
+    Venue:
+      type: object
+      required: [id, citySlug, cityName, name, kind, active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        citySlug:
+          type: string
+        cityName:
+          type: string
+        name:
+          type: string
+        kind:
+          $ref: "#/components/schemas/VenueKind"
+        neighborhood:
+          type: string
+        address:
+          type: string
+        notes:
+          type: string
+        active:
+          type: boolean
+    VenueList:
+      type: object
+      required: [venues]
+      properties:
+        venues:
+          type: array
+          items:
+            $ref: "#/components/schemas/Venue"
+    SeriesStatus:
+      type: string
+      enum: [active, paused, ended]
+    SeriesInput:
+      type: object
+      required: [citySlug, venueId, weekday, startTime, durationMinutes, capacity, bookingCutoffHours]
+      properties:
+        citySlug:
+          type: string
+        venueId:
+          type: string
+          format: uuid
+        weekday:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: 0 is Sunday
+        startTime:
+          type: string
+          description: Local time in the city, HH:MM
+          example: "19:30"
+        durationMinutes:
+          type: integer
+        capacity:
+          type: integer
+          description: Most people per meetup, across all tables
+        bookingCutoffHours:
+          type: integer
+          description: Bookings close this many hours before the start
+    Series:
+      type: object
+      required:
+        [
+          id,
+          citySlug,
+          cityName,
+          timezone,
+          currency,
+          venueId,
+          venueName,
+          weekday,
+          startTime,
+          durationMinutes,
+          capacity,
+          bookingCutoffHours,
+          status,
+        ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        citySlug:
+          type: string
+        cityName:
+          type: string
+        timezone:
+          type: string
+        currency:
+          type: string
+          example: BRL
+        venueId:
+          type: string
+          format: uuid
+        venueName:
+          type: string
+        weekday:
+          type: integer
+        startTime:
+          type: string
+        durationMinutes:
+          type: integer
+        capacity:
+          type: integer
+        bookingCutoffHours:
+          type: integer
+        status:
+          $ref: "#/components/schemas/SeriesStatus"
+    SeriesList:
+      type: object
+      required: [series]
+      properties:
+        series:
+          type: array
+          items:
+            $ref: "#/components/schemas/Series"
+    EventInput:
+      type: object
+      required: [date, isPilot, priceCents]
+      properties:
+        date:
+          type: string
+          format: date
+          description: Local date in the city; must fall on the series weekday
+        isPilot:
+          type: boolean
+          description: Free test meetup (turma zero); the price must be 0
+        priceCents:
+          type: integer
+          description: Price in cents of the city currency
+    EventStatus:
+      type: string
+      enum: [draft, open, closed, matched, done, cancelled]
+    Event:
+      type: object
+      required:
+        [
+          id,
+          seriesId,
+          citySlug,
+          cityName,
+          timezone,
+          venueName,
+          startsAt,
+          endsAt,
+          bookingClosesAt,
+          capacity,
+          priceCents,
+          currency,
+          isPilot,
+          status,
+          bookings,
+        ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        seriesId:
+          type: string
+          format: uuid
+        citySlug:
+          type: string
+        cityName:
+          type: string
+        timezone:
+          type: string
+        venueName:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        bookingClosesAt:
+          type: string
+          format: date-time
+        capacity:
+          type: integer
+        priceCents:
+          type: integer
+        currency:
+          type: string
+          example: BRL
+        isPilot:
+          type: boolean
+        status:
+          $ref: "#/components/schemas/EventStatus"
+        bookings:
+          type: integer
+          description: Confirmed and attended bookings
+    EventList:
+      type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/Event"

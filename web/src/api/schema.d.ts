@@ -72,6 +72,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/signups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Latest signups with availability and profile answers (newest first, at most 500) */
+        get: operations["adminListSignups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/venues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Venues of every city */
+        get: operations["adminListVenues"];
+        put?: never;
+        /** Add a venue (bar, café, board game bar) to a city */
+        post: operations["adminCreateVenue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Weekly time slot of each city */
+        get: operations["adminListSeries"];
+        put?: never;
+        /** Set the weekly time slot of a city (one active slot per city) */
+        post: operations["adminCreateSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/series/{seriesId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Schedule one meetup of a weekly series on a given date */
+        post: operations["adminCreateEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Meetups from 30 days ago onward, soonest first */
+        get: operations["adminListEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -175,7 +262,7 @@ export interface components {
              */
             field: string;
             /** @enum {string} */
-            code: "required" | "invalid" | "too_long" | "too_young" | "unknown_option" | "too_many" | "must_accept";
+            code: "required" | "invalid" | "too_long" | "too_young" | "unknown_option" | "too_many" | "must_accept" | "out_of_range" | "wrong_weekday" | "in_past";
         };
         ValidationProblem: {
             /** @example invalid_fields */
@@ -183,8 +270,142 @@ export interface components {
             message: string;
             errors: components["schemas"]["FieldError"][];
         };
+        SignupSummary: {
+            /** Format: uuid */
+            id: string;
+            firstName: string;
+            email?: string;
+            phone?: string;
+            citySlug: string;
+            cityName: string;
+            age?: number;
+            /** Format: date-time */
+            createdAt: string;
+            availability: components["schemas"]["AvailabilitySlot"][];
+            answers: components["schemas"]["ProfileAnswer"][];
+            acquisitionChannel?: components["schemas"]["AcquisitionChannel"];
+        };
+        SignupSummaryList: {
+            signups: components["schemas"]["SignupSummary"][];
+        };
+        /** @enum {string} */
+        VenueKind: "board_game_bar" | "bar" | "restaurant" | "cafe" | "park" | "gym" | "studio" | "other";
+        VenueInput: {
+            citySlug: string;
+            name: string;
+            kind: components["schemas"]["VenueKind"];
+            neighborhood?: string;
+            address?: string;
+            /** @description Internal notes, such as who to talk to and how many tables */
+            notes?: string;
+        };
+        Venue: {
+            /** Format: uuid */
+            id: string;
+            citySlug: string;
+            cityName: string;
+            name: string;
+            kind: components["schemas"]["VenueKind"];
+            neighborhood?: string;
+            address?: string;
+            notes?: string;
+            active: boolean;
+        };
+        VenueList: {
+            venues: components["schemas"]["Venue"][];
+        };
+        /** @enum {string} */
+        SeriesStatus: "active" | "paused" | "ended";
+        SeriesInput: {
+            citySlug: string;
+            /** Format: uuid */
+            venueId: string;
+            /** @description 0 is Sunday */
+            weekday: number;
+            /**
+             * @description Local time in the city, HH:MM
+             * @example 19:30
+             */
+            startTime: string;
+            durationMinutes: number;
+            /** @description Most people per meetup, across all tables */
+            capacity: number;
+            /** @description Bookings close this many hours before the start */
+            bookingCutoffHours: number;
+        };
+        Series: {
+            /** Format: uuid */
+            id: string;
+            citySlug: string;
+            cityName: string;
+            timezone: string;
+            /** @example BRL */
+            currency: string;
+            /** Format: uuid */
+            venueId: string;
+            venueName: string;
+            weekday: number;
+            startTime: string;
+            durationMinutes: number;
+            capacity: number;
+            bookingCutoffHours: number;
+            status: components["schemas"]["SeriesStatus"];
+        };
+        SeriesList: {
+            series: components["schemas"]["Series"][];
+        };
+        EventInput: {
+            /**
+             * Format: date
+             * @description Local date in the city; must fall on the series weekday
+             */
+            date: string;
+            /** @description Free test meetup (turma zero); the price must be 0 */
+            isPilot: boolean;
+            /** @description Price in cents of the city currency */
+            priceCents: number;
+        };
+        /** @enum {string} */
+        EventStatus: "draft" | "open" | "closed" | "matched" | "done" | "cancelled";
+        Event: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            seriesId: string;
+            citySlug: string;
+            cityName: string;
+            timezone: string;
+            venueName: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: date-time */
+            bookingClosesAt: string;
+            capacity: number;
+            priceCents: number;
+            /** @example BRL */
+            currency: string;
+            isPilot: boolean;
+            status: components["schemas"]["EventStatus"];
+            /** @description Confirmed and attended bookings */
+            bookings: number;
+        };
+        EventList: {
+            events: components["schemas"]["Event"][];
+        };
     };
-    responses: never;
+    responses: {
+        /** @description Missing or wrong admin token */
+        Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Problem"];
+            };
+        };
+    };
     parameters: never;
     requestBodies: never;
     headers: never;
@@ -312,6 +533,221 @@ export interface operations {
                     "application/json": components["schemas"]["ValidationProblem"];
                 };
             };
+        };
+    };
+    adminListSignups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupSummaryList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    adminListVenues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Venues, by city and name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    adminCreateVenue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VenueInput"];
+            };
+        };
+        responses: {
+            /** @description Venue created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Venue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Invalid fields */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+        };
+    };
+    adminListSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Series, by city */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    adminCreateSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeriesInput"];
+            };
+        };
+        responses: {
+            /** @description Series created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Series"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The city already has an active weekly slot */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid fields */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+        };
+    };
+    adminCreateEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventInput"];
+            };
+        };
+        responses: {
+            /** @description Event created, open for bookings */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Event"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Unknown series */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The series already has a meetup at that time */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid fields */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationProblem"];
+                };
+            };
+        };
+    };
+    adminListEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
 }

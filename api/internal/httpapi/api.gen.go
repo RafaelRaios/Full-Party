@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/oapi-codegen/runtime"
 	strictnethttp "github.com/oapi-codegen/runtime/strictmiddleware/nethttp"
@@ -45,15 +46,28 @@ const (
 	CityStatusValidating CityStatus = "validating"
 )
 
+// Defines values for EventStatus.
+const (
+	EventStatusCancelled EventStatus = "cancelled"
+	EventStatusClosed    EventStatus = "closed"
+	EventStatusDone      EventStatus = "done"
+	EventStatusDraft     EventStatus = "draft"
+	EventStatusMatched   EventStatus = "matched"
+	EventStatusOpen      EventStatus = "open"
+)
+
 // Defines values for FieldErrorCode.
 const (
+	FieldErrorCodeInPast        FieldErrorCode = "in_past"
 	FieldErrorCodeInvalid       FieldErrorCode = "invalid"
 	FieldErrorCodeMustAccept    FieldErrorCode = "must_accept"
+	FieldErrorCodeOutOfRange    FieldErrorCode = "out_of_range"
 	FieldErrorCodeRequired      FieldErrorCode = "required"
 	FieldErrorCodeTooLong       FieldErrorCode = "too_long"
 	FieldErrorCodeTooMany       FieldErrorCode = "too_many"
 	FieldErrorCodeTooYoung      FieldErrorCode = "too_young"
 	FieldErrorCodeUnknownOption FieldErrorCode = "unknown_option"
+	FieldErrorCodeWrongWeekday  FieldErrorCode = "wrong_weekday"
 )
 
 // Defines values for HealthDatabase.
@@ -82,12 +96,31 @@ const (
 	ProfileStageSignup           ProfileStage = "signup"
 )
 
+// Defines values for SeriesStatus.
+const (
+	SeriesStatusActive SeriesStatus = "active"
+	SeriesStatusEnded  SeriesStatus = "ended"
+	SeriesStatusPaused SeriesStatus = "paused"
+)
+
 // Defines values for TimeBand.
 const (
 	TimeBandAfternoon    TimeBand = "afternoon"
 	TimeBandEveningEarly TimeBand = "evening_early"
 	TimeBandEveningLate  TimeBand = "evening_late"
 	TimeBandMorning      TimeBand = "morning"
+)
+
+// Defines values for VenueKind.
+const (
+	VenueKindBar          VenueKind = "bar"
+	VenueKindBoardGameBar VenueKind = "board_game_bar"
+	VenueKindCafe         VenueKind = "cafe"
+	VenueKindGym          VenueKind = "gym"
+	VenueKindOther        VenueKind = "other"
+	VenueKindPark         VenueKind = "park"
+	VenueKindRestaurant   VenueKind = "restaurant"
+	VenueKindStudio       VenueKind = "studio"
 )
 
 // AcquisitionChannel defines model for AcquisitionChannel.
@@ -121,6 +154,47 @@ type CityList struct {
 
 // CityStatus planned cities take signups as a waitlist
 type CityStatus string
+
+// Event defines model for Event.
+type Event struct {
+	BookingClosesAt time.Time `json:"bookingClosesAt"`
+
+	// Bookings Confirmed and attended bookings
+	Bookings   int                `json:"bookings"`
+	Capacity   int                `json:"capacity"`
+	CityName   string             `json:"cityName"`
+	CitySlug   string             `json:"citySlug"`
+	Currency   string             `json:"currency"`
+	EndsAt     time.Time          `json:"endsAt"`
+	Id         openapi_types.UUID `json:"id"`
+	IsPilot    bool               `json:"isPilot"`
+	PriceCents int                `json:"priceCents"`
+	SeriesId   openapi_types.UUID `json:"seriesId"`
+	StartsAt   time.Time          `json:"startsAt"`
+	Status     EventStatus        `json:"status"`
+	Timezone   string             `json:"timezone"`
+	VenueName  string             `json:"venueName"`
+}
+
+// EventInput defines model for EventInput.
+type EventInput struct {
+	// Date Local date in the city; must fall on the series weekday
+	Date openapi_types.Date `json:"date"`
+
+	// IsPilot Free test meetup (turma zero); the price must be 0
+	IsPilot bool `json:"isPilot"`
+
+	// PriceCents Price in cents of the city currency
+	PriceCents int `json:"priceCents"`
+}
+
+// EventList defines model for EventList.
+type EventList struct {
+	Events []Event `json:"events"`
+}
+
+// EventStatus defines model for EventStatus.
+type EventStatus string
 
 // FieldError defines model for FieldError.
 type FieldError struct {
@@ -195,6 +269,49 @@ type ProfileQuestionList struct {
 // ProfileStage defines model for ProfileStage.
 type ProfileStage string
 
+// Series defines model for Series.
+type Series struct {
+	BookingCutoffHours int                `json:"bookingCutoffHours"`
+	Capacity           int                `json:"capacity"`
+	CityName           string             `json:"cityName"`
+	CitySlug           string             `json:"citySlug"`
+	Currency           string             `json:"currency"`
+	DurationMinutes    int                `json:"durationMinutes"`
+	Id                 openapi_types.UUID `json:"id"`
+	StartTime          string             `json:"startTime"`
+	Status             SeriesStatus       `json:"status"`
+	Timezone           string             `json:"timezone"`
+	VenueId            openapi_types.UUID `json:"venueId"`
+	VenueName          string             `json:"venueName"`
+	Weekday            int                `json:"weekday"`
+}
+
+// SeriesInput defines model for SeriesInput.
+type SeriesInput struct {
+	// BookingCutoffHours Bookings close this many hours before the start
+	BookingCutoffHours int `json:"bookingCutoffHours"`
+
+	// Capacity Most people per meetup, across all tables
+	Capacity        int    `json:"capacity"`
+	CitySlug        string `json:"citySlug"`
+	DurationMinutes int    `json:"durationMinutes"`
+
+	// StartTime Local time in the city, HH:MM
+	StartTime string             `json:"startTime"`
+	VenueId   openapi_types.UUID `json:"venueId"`
+
+	// Weekday 0 is Sunday
+	Weekday int `json:"weekday"`
+}
+
+// SeriesList defines model for SeriesList.
+type SeriesList struct {
+	Series []Series `json:"series"`
+}
+
+// SeriesStatus defines model for SeriesStatus.
+type SeriesStatus string
+
 // SignupRequest defines model for SignupRequest.
 type SignupRequest struct {
 	// AcceptTerms Terms of use and privacy policy (LGPD)
@@ -221,6 +338,26 @@ type SignupResponse struct {
 	Id         openapi_types.UUID `json:"id"`
 }
 
+// SignupSummary defines model for SignupSummary.
+type SignupSummary struct {
+	AcquisitionChannel *AcquisitionChannel `json:"acquisitionChannel,omitempty"`
+	Age                *int                `json:"age,omitempty"`
+	Answers            []ProfileAnswer     `json:"answers"`
+	Availability       []AvailabilitySlot  `json:"availability"`
+	CityName           string              `json:"cityName"`
+	CitySlug           string              `json:"citySlug"`
+	CreatedAt          time.Time           `json:"createdAt"`
+	Email              *string             `json:"email,omitempty"`
+	FirstName          string              `json:"firstName"`
+	Id                 openapi_types.UUID  `json:"id"`
+	Phone              *string             `json:"phone,omitempty"`
+}
+
+// SignupSummaryList defines model for SignupSummaryList.
+type SignupSummaryList struct {
+	Signups []SignupSummary `json:"signups"`
+}
+
 // TimeBand defines model for TimeBand.
 type TimeBand string
 
@@ -231,11 +368,77 @@ type ValidationProblem struct {
 	Message string       `json:"message"`
 }
 
+// Venue defines model for Venue.
+type Venue struct {
+	Active       bool               `json:"active"`
+	Address      *string            `json:"address,omitempty"`
+	CityName     string             `json:"cityName"`
+	CitySlug     string             `json:"citySlug"`
+	Id           openapi_types.UUID `json:"id"`
+	Kind         VenueKind          `json:"kind"`
+	Name         string             `json:"name"`
+	Neighborhood *string            `json:"neighborhood,omitempty"`
+	Notes        *string            `json:"notes,omitempty"`
+}
+
+// VenueInput defines model for VenueInput.
+type VenueInput struct {
+	Address      *string   `json:"address,omitempty"`
+	CitySlug     string    `json:"citySlug"`
+	Kind         VenueKind `json:"kind"`
+	Name         string    `json:"name"`
+	Neighborhood *string   `json:"neighborhood,omitempty"`
+
+	// Notes Internal notes, such as who to talk to and how many tables
+	Notes *string `json:"notes,omitempty"`
+}
+
+// VenueKind defines model for VenueKind.
+type VenueKind string
+
+// VenueList defines model for VenueList.
+type VenueList struct {
+	Venues []Venue `json:"venues"`
+}
+
+// Unauthorized defines model for Unauthorized.
+type Unauthorized = Problem
+
+// AdminCreateSeriesJSONRequestBody defines body for AdminCreateSeries for application/json ContentType.
+type AdminCreateSeriesJSONRequestBody = SeriesInput
+
+// AdminCreateEventJSONRequestBody defines body for AdminCreateEvent for application/json ContentType.
+type AdminCreateEventJSONRequestBody = EventInput
+
+// AdminCreateVenueJSONRequestBody defines body for AdminCreateVenue for application/json ContentType.
+type AdminCreateVenueJSONRequestBody = VenueInput
+
 // SignupJSONRequestBody defines body for Signup for application/json ContentType.
 type SignupJSONRequestBody = SignupRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// Meetups from 30 days ago onward, soonest first
+	// (GET /admin/events)
+	AdminListEvents(w http.ResponseWriter, r *http.Request)
+	// Weekly time slot of each city
+	// (GET /admin/series)
+	AdminListSeries(w http.ResponseWriter, r *http.Request)
+	// Set the weekly time slot of a city (one active slot per city)
+	// (POST /admin/series)
+	AdminCreateSeries(w http.ResponseWriter, r *http.Request)
+	// Schedule one meetup of a weekly series on a given date
+	// (POST /admin/series/{seriesId}/events)
+	AdminCreateEvent(w http.ResponseWriter, r *http.Request, seriesId openapi_types.UUID)
+	// Latest signups with availability and profile answers (newest first, at most 500)
+	// (GET /admin/signups)
+	AdminListSignups(w http.ResponseWriter, r *http.Request)
+	// Venues of every city
+	// (GET /admin/venues)
+	AdminListVenues(w http.ResponseWriter, r *http.Request)
+	// Add a venue (bar, café, board game bar) to a city
+	// (POST /admin/venues)
+	AdminCreateVenue(w http.ResponseWriter, r *http.Request)
 	// Cities open for signup (live, validating, or planned as a waitlist)
 	// (GET /cities)
 	ListCities(w http.ResponseWriter, r *http.Request)
@@ -258,6 +461,115 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// AdminListEvents operation middleware
+func (siw *ServerInterfaceWrapper) AdminListEvents(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminListEvents(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminListSeries operation middleware
+func (siw *ServerInterfaceWrapper) AdminListSeries(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminListSeries(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminCreateSeries operation middleware
+func (siw *ServerInterfaceWrapper) AdminCreateSeries(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminCreateSeries(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminCreateEvent operation middleware
+func (siw *ServerInterfaceWrapper) AdminCreateEvent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "seriesId" -------------
+	var seriesId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "seriesId", r.PathValue("seriesId"), &seriesId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "seriesId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminCreateEvent(w, r, seriesId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminListSignups operation middleware
+func (siw *ServerInterfaceWrapper) AdminListSignups(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminListSignups(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminListVenues operation middleware
+func (siw *ServerInterfaceWrapper) AdminListVenues(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminListVenues(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminCreateVenue operation middleware
+func (siw *ServerInterfaceWrapper) AdminCreateVenue(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminCreateVenue(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListCities operation middleware
 func (siw *ServerInterfaceWrapper) ListCities(w http.ResponseWriter, r *http.Request) {
@@ -446,12 +758,254 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc("GET "+options.BaseURL+"/admin/events", wrapper.AdminListEvents)
+	m.HandleFunc("GET "+options.BaseURL+"/admin/series", wrapper.AdminListSeries)
+	m.HandleFunc("POST "+options.BaseURL+"/admin/series", wrapper.AdminCreateSeries)
+	m.HandleFunc("POST "+options.BaseURL+"/admin/series/{seriesId}/events", wrapper.AdminCreateEvent)
+	m.HandleFunc("GET "+options.BaseURL+"/admin/signups", wrapper.AdminListSignups)
+	m.HandleFunc("GET "+options.BaseURL+"/admin/venues", wrapper.AdminListVenues)
+	m.HandleFunc("POST "+options.BaseURL+"/admin/venues", wrapper.AdminCreateVenue)
 	m.HandleFunc("GET "+options.BaseURL+"/cities", wrapper.ListCities)
 	m.HandleFunc("GET "+options.BaseURL+"/healthz", wrapper.GetHealthz)
 	m.HandleFunc("GET "+options.BaseURL+"/profile-questions/{stage}", wrapper.ListProfileQuestions)
 	m.HandleFunc("POST "+options.BaseURL+"/signup", wrapper.Signup)
 
 	return m
+}
+
+type UnauthorizedJSONResponse Problem
+
+type AdminListEventsRequestObject struct {
+}
+
+type AdminListEventsResponseObject interface {
+	VisitAdminListEventsResponse(w http.ResponseWriter) error
+}
+
+type AdminListEvents200JSONResponse EventList
+
+func (response AdminListEvents200JSONResponse) VisitAdminListEventsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListEvents401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminListEvents401JSONResponse) VisitAdminListEventsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListSeriesRequestObject struct {
+}
+
+type AdminListSeriesResponseObject interface {
+	VisitAdminListSeriesResponse(w http.ResponseWriter) error
+}
+
+type AdminListSeries200JSONResponse SeriesList
+
+func (response AdminListSeries200JSONResponse) VisitAdminListSeriesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListSeries401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminListSeries401JSONResponse) VisitAdminListSeriesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateSeriesRequestObject struct {
+	Body *AdminCreateSeriesJSONRequestBody
+}
+
+type AdminCreateSeriesResponseObject interface {
+	VisitAdminCreateSeriesResponse(w http.ResponseWriter) error
+}
+
+type AdminCreateSeries201JSONResponse Series
+
+func (response AdminCreateSeries201JSONResponse) VisitAdminCreateSeriesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateSeries401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminCreateSeries401JSONResponse) VisitAdminCreateSeriesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateSeries409JSONResponse Problem
+
+func (response AdminCreateSeries409JSONResponse) VisitAdminCreateSeriesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateSeries422JSONResponse ValidationProblem
+
+func (response AdminCreateSeries422JSONResponse) VisitAdminCreateSeriesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateEventRequestObject struct {
+	SeriesId openapi_types.UUID `json:"seriesId"`
+	Body     *AdminCreateEventJSONRequestBody
+}
+
+type AdminCreateEventResponseObject interface {
+	VisitAdminCreateEventResponse(w http.ResponseWriter) error
+}
+
+type AdminCreateEvent201JSONResponse Event
+
+func (response AdminCreateEvent201JSONResponse) VisitAdminCreateEventResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateEvent401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminCreateEvent401JSONResponse) VisitAdminCreateEventResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateEvent404JSONResponse Problem
+
+func (response AdminCreateEvent404JSONResponse) VisitAdminCreateEventResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateEvent409JSONResponse Problem
+
+func (response AdminCreateEvent409JSONResponse) VisitAdminCreateEventResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateEvent422JSONResponse ValidationProblem
+
+func (response AdminCreateEvent422JSONResponse) VisitAdminCreateEventResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListSignupsRequestObject struct {
+}
+
+type AdminListSignupsResponseObject interface {
+	VisitAdminListSignupsResponse(w http.ResponseWriter) error
+}
+
+type AdminListSignups200JSONResponse SignupSummaryList
+
+func (response AdminListSignups200JSONResponse) VisitAdminListSignupsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListSignups401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminListSignups401JSONResponse) VisitAdminListSignupsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListVenuesRequestObject struct {
+}
+
+type AdminListVenuesResponseObject interface {
+	VisitAdminListVenuesResponse(w http.ResponseWriter) error
+}
+
+type AdminListVenues200JSONResponse VenueList
+
+func (response AdminListVenues200JSONResponse) VisitAdminListVenuesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminListVenues401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminListVenues401JSONResponse) VisitAdminListVenuesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateVenueRequestObject struct {
+	Body *AdminCreateVenueJSONRequestBody
+}
+
+type AdminCreateVenueResponseObject interface {
+	VisitAdminCreateVenueResponse(w http.ResponseWriter) error
+}
+
+type AdminCreateVenue201JSONResponse Venue
+
+func (response AdminCreateVenue201JSONResponse) VisitAdminCreateVenueResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateVenue401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AdminCreateVenue401JSONResponse) VisitAdminCreateVenueResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type AdminCreateVenue422JSONResponse ValidationProblem
+
+func (response AdminCreateVenue422JSONResponse) VisitAdminCreateVenueResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+
+	return json.NewEncoder(w).Encode(response)
 }
 
 type ListCitiesRequestObject struct {
@@ -558,6 +1112,27 @@ func (response Signup422JSONResponse) VisitSignupResponse(w http.ResponseWriter)
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// Meetups from 30 days ago onward, soonest first
+	// (GET /admin/events)
+	AdminListEvents(ctx context.Context, request AdminListEventsRequestObject) (AdminListEventsResponseObject, error)
+	// Weekly time slot of each city
+	// (GET /admin/series)
+	AdminListSeries(ctx context.Context, request AdminListSeriesRequestObject) (AdminListSeriesResponseObject, error)
+	// Set the weekly time slot of a city (one active slot per city)
+	// (POST /admin/series)
+	AdminCreateSeries(ctx context.Context, request AdminCreateSeriesRequestObject) (AdminCreateSeriesResponseObject, error)
+	// Schedule one meetup of a weekly series on a given date
+	// (POST /admin/series/{seriesId}/events)
+	AdminCreateEvent(ctx context.Context, request AdminCreateEventRequestObject) (AdminCreateEventResponseObject, error)
+	// Latest signups with availability and profile answers (newest first, at most 500)
+	// (GET /admin/signups)
+	AdminListSignups(ctx context.Context, request AdminListSignupsRequestObject) (AdminListSignupsResponseObject, error)
+	// Venues of every city
+	// (GET /admin/venues)
+	AdminListVenues(ctx context.Context, request AdminListVenuesRequestObject) (AdminListVenuesResponseObject, error)
+	// Add a venue (bar, café, board game bar) to a city
+	// (POST /admin/venues)
+	AdminCreateVenue(ctx context.Context, request AdminCreateVenueRequestObject) (AdminCreateVenueResponseObject, error)
 	// Cities open for signup (live, validating, or planned as a waitlist)
 	// (GET /cities)
 	ListCities(ctx context.Context, request ListCitiesRequestObject) (ListCitiesResponseObject, error)
@@ -599,6 +1174,197 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// AdminListEvents operation middleware
+func (sh *strictHandler) AdminListEvents(w http.ResponseWriter, r *http.Request) {
+	var request AdminListEventsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminListEvents(ctx, request.(AdminListEventsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminListEvents")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminListEventsResponseObject); ok {
+		if err := validResponse.VisitAdminListEventsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminListSeries operation middleware
+func (sh *strictHandler) AdminListSeries(w http.ResponseWriter, r *http.Request) {
+	var request AdminListSeriesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminListSeries(ctx, request.(AdminListSeriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminListSeries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminListSeriesResponseObject); ok {
+		if err := validResponse.VisitAdminListSeriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminCreateSeries operation middleware
+func (sh *strictHandler) AdminCreateSeries(w http.ResponseWriter, r *http.Request) {
+	var request AdminCreateSeriesRequestObject
+
+	var body AdminCreateSeriesJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminCreateSeries(ctx, request.(AdminCreateSeriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminCreateSeries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminCreateSeriesResponseObject); ok {
+		if err := validResponse.VisitAdminCreateSeriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminCreateEvent operation middleware
+func (sh *strictHandler) AdminCreateEvent(w http.ResponseWriter, r *http.Request, seriesId openapi_types.UUID) {
+	var request AdminCreateEventRequestObject
+
+	request.SeriesId = seriesId
+
+	var body AdminCreateEventJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminCreateEvent(ctx, request.(AdminCreateEventRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminCreateEvent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminCreateEventResponseObject); ok {
+		if err := validResponse.VisitAdminCreateEventResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminListSignups operation middleware
+func (sh *strictHandler) AdminListSignups(w http.ResponseWriter, r *http.Request) {
+	var request AdminListSignupsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminListSignups(ctx, request.(AdminListSignupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminListSignups")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminListSignupsResponseObject); ok {
+		if err := validResponse.VisitAdminListSignupsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminListVenues operation middleware
+func (sh *strictHandler) AdminListVenues(w http.ResponseWriter, r *http.Request) {
+	var request AdminListVenuesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminListVenues(ctx, request.(AdminListVenuesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminListVenues")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminListVenuesResponseObject); ok {
+		if err := validResponse.VisitAdminListVenuesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminCreateVenue operation middleware
+func (sh *strictHandler) AdminCreateVenue(w http.ResponseWriter, r *http.Request) {
+	var request AdminCreateVenueRequestObject
+
+	var body AdminCreateVenueJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminCreateVenue(ctx, request.(AdminCreateVenueRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminCreateVenue")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminCreateVenueResponseObject); ok {
+		if err := validResponse.VisitAdminCreateVenueResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListCities operation middleware
