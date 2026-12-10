@@ -21,6 +21,15 @@ type fakeRepo struct {
 	pingErr   error
 	createErr error
 	created   []domain.Signup
+
+	signups      []domain.SignupSummary
+	venues       []domain.Venue
+	series       []domain.Series
+	events       []domain.Event
+	seriesErr    error
+	eventErr     error
+	eventsSince  time.Time
+	createdPlans []domain.EventPlan
 }
 
 func (f *fakeRepo) Ping(context.Context) error { return f.pingErr }
@@ -90,4 +99,59 @@ func do(h http.Handler, method, path, origin string, body *string) *httptest.Res
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	return rec
+}
+
+func (f *fakeRepo) ListSignups(context.Context) ([]domain.SignupSummary, error) {
+	return f.signups, nil
+}
+
+func (f *fakeRepo) ListVenues(context.Context) ([]domain.Venue, error) { return f.venues, nil }
+
+func (f *fakeRepo) CreateVenue(_ context.Context, in domain.VenueInput) (domain.Venue, error) {
+	v := domain.Venue{ID: "2b0c5a1e-0000-4000-8000-000000000001", VenueInput: in, CityName: "São Paulo", Active: true}
+	f.venues = append(f.venues, v)
+	return v, nil
+}
+
+func (f *fakeRepo) ListSeries(context.Context) ([]domain.Series, error) { return f.series, nil }
+
+func (f *fakeRepo) GetSeries(_ context.Context, id string) (domain.Series, error) {
+	for _, s := range f.series {
+		if s.ID == id {
+			return s, nil
+		}
+	}
+	return domain.Series{}, domain.ErrNotFound
+}
+
+func (f *fakeRepo) CreateSeries(_ context.Context, in domain.SeriesInput) (domain.Series, error) {
+	if f.seriesErr != nil {
+		return domain.Series{}, f.seriesErr
+	}
+	s := domain.Series{
+		ID: testSeriesID, CitySlug: in.CitySlug, CityName: "São Paulo", Timezone: "America/Sao_Paulo",
+		Currency: "BRL", VenueID: in.VenueID, VenueName: "Luderia", Weekday: in.Weekday,
+		StartTime: in.StartTime, DurationMinutes: in.DurationMinutes, Capacity: in.Capacity,
+		BookingCutoffHours: in.BookingCutoffHours, Status: "active",
+	}
+	f.series = append(f.series, s)
+	return s, nil
+}
+
+func (f *fakeRepo) CreateEvent(_ context.Context, p domain.EventPlan) (domain.Event, error) {
+	if f.eventErr != nil {
+		return domain.Event{}, f.eventErr
+	}
+	f.createdPlans = append(f.createdPlans, p)
+	return domain.Event{
+		ID: "3c1d6b2f-0000-4000-8000-000000000002", SeriesID: p.SeriesID, CitySlug: "sao-paulo",
+		CityName: "São Paulo", Timezone: "America/Sao_Paulo", VenueName: "Luderia",
+		StartsAt: p.StartsAt, EndsAt: p.EndsAt, BookingClosesAt: p.BookingClosesAt,
+		Capacity: 20, PriceCents: p.PriceCents, Currency: "BRL", IsPilot: p.IsPilot, Status: "open",
+	}, nil
+}
+
+func (f *fakeRepo) ListEvents(_ context.Context, since time.Time) ([]domain.Event, error) {
+	f.eventsSince = since
+	return f.events, nil
 }

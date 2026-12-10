@@ -3,9 +3,12 @@ package httpapi
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/RafaelRaios/Full-Party/api/internal/config"
@@ -19,6 +22,15 @@ type Repository interface {
 	ListOpenCities(ctx context.Context) ([]domain.City, error)
 	ListProfileQuestions(ctx context.Context, stage string) ([]domain.ProfileQuestion, error)
 	CreateSignup(ctx context.Context, in domain.Signup) (id string, err error)
+
+	ListSignups(ctx context.Context) ([]domain.SignupSummary, error)
+	ListVenues(ctx context.Context) ([]domain.Venue, error)
+	CreateVenue(ctx context.Context, in domain.VenueInput) (domain.Venue, error)
+	ListSeries(ctx context.Context) ([]domain.Series, error)
+	GetSeries(ctx context.Context, id string) (domain.Series, error)
+	CreateSeries(ctx context.Context, in domain.SeriesInput) (domain.Series, error)
+	CreateEvent(ctx context.Context, plan domain.EventPlan) (domain.Event, error)
+	ListEvents(ctx context.Context, since time.Time) ([]domain.Event, error)
 }
 
 type Server struct {
@@ -55,7 +67,7 @@ func (s *Server) Handler() http.Handler {
 			writeProblem(w, http.StatusBadRequest, "bad_request", err.Error())
 		},
 	})
-	return s.origin(h)
+	return s.origin(s.admin(h))
 }
 
 func writeProblem(w http.ResponseWriter, status int, code, message string) {
@@ -71,7 +83,7 @@ func (s *Server) origin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !s.cfg.Production && s.cfg.WebOrigin != "" {
 			w.Header().Set("Access-Control-Allow-Origin", s.cfg.WebOrigin)
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE")
 			w.Header().Add("Vary", "Origin")
 			if r.Method == http.MethodOptions {
@@ -93,4 +105,29 @@ func mutating(method string) bool {
 		return false
 	}
 	return true
+}
+
+// admin guards every /admin/ path with the ADMIN_TOKEN bearer token. Without a
+// configured token the admin area does not exist (404). The comparison runs in
+// constant time over hashes, so neither the token nor its length leaks.
+func (s *Server) admin(next http.Handler) http.Handler {
+	want := sha256.Sum256([]byte(s.cfg.AdminToken))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/admin/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		if s.cfg.AdminToken == "" {
+			writeProblem(w, http.StatusNotFound, "not_found", "not found")
+			return
+		}
+		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		got := sha256.Sum256([]byte(token))
+		if !ok || subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
+			writeProblem(w, http.StatusUnauthorized, "unauthorized", "admin token required")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
