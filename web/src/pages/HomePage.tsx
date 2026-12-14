@@ -17,6 +17,9 @@ const steps: { title: MessageKey; body: MessageKey }[] = [
   { title: "home.step3Title", body: "home.step3Body" },
 ];
 
+// One soft tint per step, so the list reads as three moments, not a form.
+const stepTints = ["bg-rose-soft", "bg-sun-soft", "bg-sky-soft"];
+
 const safety: MessageKey[] = ["home.safe1", "home.safe2", "home.safe3", "home.safe4"];
 
 /**
@@ -63,13 +66,13 @@ export function HomePage() {
         <Brand />
       </header>
 
-      <section className="flex flex-col gap-5">
+      <section className="warm-glow -mx-5 -mt-4 flex flex-col gap-5 px-5 pt-4">
         <TableIllustration className="mx-auto w-64 max-w-full" />
         <div className="flex flex-col gap-3">
           <p className="text-sm font-bold tracking-wide text-accent uppercase">
             {t("home.eyebrow")}
           </p>
-          <h1 className="text-4xl leading-[1.1] font-extrabold text-ink">
+          <h1 className="text-4xl leading-[1.08] font-black text-ink">
             {t("home.tagline" satisfies MessageKey)}
           </h1>
           <p className="text-lg text-muted">{t("home.pitch" satisfies MessageKey)}</p>
@@ -84,7 +87,7 @@ export function HomePage() {
 
       {party && (
         <section aria-labelledby="demo-party" className="flex flex-col gap-3">
-          <h2 id="demo-party" className="text-lg font-bold text-ink">
+          <h2 id="demo-party" className="text-xl font-black text-ink">
             {t("home.demoPartyTitle")}
           </h2>
           <PartyCard party={party} />
@@ -92,36 +95,36 @@ export function HomePage() {
       )}
 
       <section aria-labelledby="how" className="flex flex-col gap-4">
-        <h2 id="how" className="text-2xl font-extrabold text-ink">
+        <h2 id="how" className="text-2xl font-black text-ink">
           {t("home.howTitle")}
         </h2>
         <ol className="flex flex-col gap-3">
           {steps.map((step, i) => (
-            <li
-              key={step.title}
-              className="flex gap-4 rounded-3xl border border-line bg-surface p-4 shadow-sm"
-            >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-lg font-extrabold text-brand">
+            <li key={step.title} className={`flex gap-4 rounded-[2rem] p-4 ${stepTints[i]}`}>
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface text-lg font-black text-brand shadow-sm">
                 {i + 1}
               </span>
               <div>
-                <h3 className="font-bold text-ink">{t(step.title)}</h3>
-                <p className="text-muted">{t(step.body)}</p>
+                <h3 className="text-lg font-extrabold text-ink">{t(step.title)}</h3>
+                <p className="text-ink/75">{t(step.body)}</p>
               </div>
             </li>
           ))}
         </ol>
       </section>
 
-      <figure className="rounded-3xl bg-accent-soft p-5">
-        <blockquote className="text-xl leading-snug font-bold text-ink">
+      <figure className="rounded-[2rem] bg-accent-soft p-5">
+        <blockquote className="text-xl leading-snug font-extrabold text-ink">
           {t("home.researchQuote")}
         </blockquote>
         <figcaption className="mt-2 text-sm text-ink/75">{t("home.researchSource")}</figcaption>
       </figure>
 
-      <section aria-labelledby="safe" className="flex flex-col gap-3">
-        <h2 id="safe" className="text-2xl font-extrabold text-ink">
+      <section
+        aria-labelledby="safe"
+        className="flex flex-col gap-3 rounded-[2rem] bg-surface p-5 shadow-sm"
+      >
+        <h2 id="safe" className="text-2xl font-black text-ink">
           {t("home.safeTitle")}
         </h2>
         <ul className="flex flex-col gap-2.5">

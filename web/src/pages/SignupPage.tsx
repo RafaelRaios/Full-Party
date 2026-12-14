@@ -6,6 +6,7 @@ import { BirthDatePicker } from "../components/BirthDatePicker";
 import { Brand } from "../components/Brand";
 import { Field, chipClass, inputClass, primaryButton, secondaryButton } from "../components/Field";
 import { CharacterSheet } from "../components/CharacterSheet";
+import { Confetti } from "../components/Confetti";
 import { QuestionField } from "../components/QuestionField";
 import { isDemo } from "../demo/mode";
 import type { MessageKey } from "../i18n/keys";
@@ -156,8 +157,9 @@ export function SignupPage() {
     const name = basics.firstName.trim().split(" ")[0];
     return (
       <Shell step={step}>
+        <Confetti />
         <div className="pop-in flex flex-col gap-2">
-          <h1 className="text-3xl font-extrabold text-ink">{t("signup.doneTitle", { name })}</h1>
+          <h1 className="text-3xl font-black text-ink">{t("signup.doneTitle", { name })}</h1>
           {doneCity && (
             <p className="text-lg text-muted">
               {doneCity.waitlist
@@ -204,7 +206,7 @@ export function SignupPage() {
     return (
       <Shell step={step}>
         <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-extrabold text-ink">{t("signup.basicsTitle")}</h1>
+          <h1 className="text-3xl font-black text-ink">{t("signup.basicsTitle")}</h1>
           <p className="text-muted">{t("signup.basicsIntro")}</p>
         </div>
         <form noValidate onSubmit={submitBasics} className="flex flex-col gap-6">
@@ -336,7 +338,7 @@ export function SignupPage() {
   return (
     <Shell step={step}>
       <div className="flex flex-col gap-1">
-        <h1 className="text-3xl font-extrabold text-ink">{t("signup.profileTitle")}</h1>
+        <h1 className="text-3xl font-black text-ink">{t("signup.profileTitle")}</h1>
         <p className="text-muted">{t("signup.profileIntro")}</p>
       </div>
       <form noValidate onSubmit={submitProfile} className="flex flex-col gap-4">
