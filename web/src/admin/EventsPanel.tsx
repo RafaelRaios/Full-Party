@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Field, inputClass } from "../components/Field";
+import { Field, inputClass, primaryButton } from "../components/Field";
 import type { MessageKey } from "../i18n/keys";
 import { useCities } from "../signup/api";
 import {
@@ -11,9 +11,21 @@ import {
   useAdminVenues,
   useCreateEvent,
   useCreateSeries,
+  type AdminEvent,
+  upcoming,
   type Series,
 } from "./api";
 import { useFieldError } from "./fieldError";
+import {
+  AddDisclosure,
+  Badge,
+  Card,
+  Empty,
+  Loading,
+  SectionTitle,
+  Spots,
+  type BadgeTone,
+} from "./ui";
 import { longWeekdayKeys, weekdayOrder } from "./weekdays";
 
 const emptySeries = {
@@ -26,7 +38,7 @@ const emptySeries = {
   bookingCutoffHours: 48,
 };
 
-function SeriesForm({ token }: { token: string }) {
+function SeriesForm({ token, onDone }: { token: string; onDone: () => void }) {
   const { t } = useTranslation();
   const cities = useCities();
   const venues = useAdminVenues(token);
@@ -38,7 +50,12 @@ function SeriesForm({ token }: { token: string }) {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    create.mutate(form, { onSuccess: () => setForm(emptySeries) });
+    create.mutate(form, {
+      onSuccess: () => {
+        setForm(emptySeries);
+        onDone();
+      },
+    });
   }
 
   const number = (key: keyof typeof emptySeries) => (e: { target: { value: string } }) =>
@@ -46,10 +63,7 @@ function SeriesForm({ token }: { token: string }) {
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <div>
-        <h2 className="text-lg font-semibold text-white">{t("admin.seriesTitle")}</h2>
-        <p className="text-sm text-slate-400">{t("admin.seriesHint")}</p>
-      </div>
+      <p className="text-sm text-muted">{t("admin.seriesHint")}</p>
       <Field id="series-city" label={t("admin.city")} error={fieldError("citySlug")}>
         <select
           id="series-city"
@@ -146,18 +160,22 @@ function SeriesForm({ token }: { token: string }) {
       </Field>
       {create.error?.kind === "conflict" && <p role="alert">{t("admin.seriesExists")}</p>}
       {create.error?.kind === "unexpected" && <p role="alert">{t("admin.genericError")}</p>}
-      <button
-        type="submit"
-        disabled={create.isPending}
-        className="rounded-xl bg-amber-400 px-4 py-3 font-semibold text-slate-900 disabled:opacity-60"
-      >
+      <button type="submit" disabled={create.isPending} className={primaryButton}>
         {create.isPending ? t("admin.saving") : t("admin.createSeries")}
       </button>
     </form>
   );
 }
 
-function ScheduleForm({ token, series }: { token: string; series: Series }) {
+function ScheduleForm({
+  token,
+  series,
+  onDone,
+}: {
+  token: string;
+  series: Series;
+  onDone: () => void;
+}) {
   const { t } = useTranslation();
   const create = useCreateEvent(token);
   const [date, setDate] = useState("");
@@ -172,12 +190,17 @@ function ScheduleForm({ token, series }: { token: string; series: Series }) {
     const priceCents = pilot ? 0 : Math.round(Number(price.replace(",", ".")) * 100);
     create.mutate(
       { seriesId: series.id, body: { date, isPilot: pilot, priceCents } },
-      { onSuccess: () => setDate("") },
+      {
+        onSuccess: () => {
+          setDate("");
+          onDone();
+        },
+      },
     );
   }
 
   return (
-    <form onSubmit={submit} noValidate className="mt-3 flex flex-col gap-3">
+    <form onSubmit={submit} noValidate className="flex flex-col gap-3">
       <Field id={`${id}-date`} label={t("admin.date")} error={fieldError("date")}>
         <input
           id={`${id}-date`}
@@ -187,8 +210,13 @@ function ScheduleForm({ token, series }: { token: string; series: Series }) {
           onChange={(e) => setDate(e.target.value)}
         />
       </Field>
-      <label className="flex items-center gap-2 text-sm text-slate-200">
-        <input type="checkbox" checked={pilot} onChange={(e) => setPilot(e.target.checked)} />
+      <label className="flex min-h-11 items-center gap-3 font-semibold text-ink">
+        <input
+          type="checkbox"
+          className="size-5 accent-[var(--brand)]"
+          checked={pilot}
+          onChange={(e) => setPilot(e.target.checked)}
+        />
         {t("admin.pilot")}
       </label>
       {!pilot && (
@@ -208,76 +236,138 @@ function ScheduleForm({ token, series }: { token: string; series: Series }) {
       )}
       {create.error?.kind === "conflict" && <p role="alert">{t("admin.eventExists")}</p>}
       {create.error?.kind === "unexpected" && <p role="alert">{t("admin.genericError")}</p>}
-      <button
-        type="submit"
-        disabled={create.isPending}
-        className="rounded-xl border border-amber-400 px-4 py-2.5 font-semibold text-amber-300 disabled:opacity-60"
-      >
+      <button type="submit" disabled={create.isPending} className={primaryButton}>
         {create.isPending ? t("admin.saving") : t("admin.createEvent")}
       </button>
     </form>
   );
 }
 
-export function EventsPanel({ token }: { token: string }) {
+const statusTone: Record<AdminEvent["status"], BadgeTone> = {
+  draft: "neutral",
+  open: "good",
+  closed: "sun",
+  matched: "warm",
+  done: "neutral",
+  cancelled: "bad",
+};
+
+function EventCard({ event, big = false }: { event: AdminEvent; big?: boolean }) {
   const { t, i18n } = useTranslation();
+  return (
+    <Card className="flex h-full flex-col gap-3">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className={`font-black text-ink capitalize ${big ? "text-2xl" : "text-lg"}`}>
+            {formatInCity(event.startsAt, event.timezone, i18n.language)}
+          </p>
+          <p className="text-sm text-muted">
+            {event.venueName} · {event.cityName}
+          </p>
+        </div>
+        <Badge tone={statusTone[event.status]}>
+          {t(`admin.eventStatus.${event.status}` satisfies MessageKey)}
+        </Badge>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        <Badge tone="sun">
+          {event.isPilot || event.priceCents === 0
+            ? t("admin.free")
+            : formatMoney(event.priceCents, event.currency, i18n.language)}
+        </Badge>
+        {event.isPilot && <Badge tone="warm">{t("admin.pilotBadge")}</Badge>}
+      </div>
+      <Spots
+        bookings={event.bookings}
+        capacity={event.capacity}
+        label={t("admin.spots", { bookings: event.bookings, capacity: event.capacity })}
+      />
+      {event.status === "open" && (
+        <p className="text-xs text-muted">
+          {t("admin.bookingCloses", {
+            date: formatInCity(event.bookingClosesAt, event.timezone, i18n.language),
+          })}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+export function EventsPanel({ token }: { token: string }) {
+  const { t } = useTranslation();
   const series = useAdminSeries(token);
   const events = useAdminEvents(token);
+  const [now] = useState(() => Date.now());
+
+  const next = events.data ? upcoming(events.data, now) : [];
+  const nextIds = new Set(next.map((e) => e.id));
+  const past = (events.data ?? []).filter((e) => !nextIds.has(e.id));
 
   return (
     <section className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
-        {series.isPending && <p className="text-slate-400">{t("admin.loading")}</p>}
-        {series.isError && <p role="alert">{t("admin.loadError")}</p>}
-        {series.data?.length === 0 && <p className="text-slate-400">{t("admin.noSeries")}</p>}
-        {series.data?.map((s) => (
-          <article key={s.id} className="rounded-2xl border border-slate-700 bg-slate-900 p-4">
-            <h3 className="font-semibold text-white">{s.cityName}</h3>
-            <p className="text-sm text-slate-300">
-              {t("admin.seriesLine", {
-                weekday: t(longWeekdayKeys[s.weekday]),
-                time: s.startTime,
-                venue: s.venueName,
-                capacity: s.capacity,
-              })}
-            </p>
-            {s.status === "active" && <ScheduleForm token={token} series={s} />}
-          </article>
-        ))}
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold text-white">{t("admin.eventsTitle")}</h2>
-        {events.isPending && <p className="text-slate-400">{t("admin.loading")}</p>}
+        <SectionTitle>{t("admin.eventsTitle")}</SectionTitle>
+        {events.isPending && <Loading>{t("admin.loading")}</Loading>}
         {events.isError && <p role="alert">{t("admin.loadError")}</p>}
-        {events.data?.length === 0 && <p className="text-slate-400">{t("admin.noEvents")}</p>}
-        <ul className="flex flex-col gap-2">
-          {events.data?.map((e) => (
-            <li key={e.id} className="rounded-xl border border-slate-700 bg-slate-900 p-3">
-              <p className="font-medium text-white">
-                {formatInCity(e.startsAt, e.timezone, i18n.language)} · {e.cityName}
-              </p>
-              <p className="text-sm text-slate-300">
-                {[
-                  e.venueName,
-                  t(`admin.eventStatus.${e.status}` satisfies MessageKey),
-                  e.isPilot || e.priceCents === 0
-                    ? t("admin.free")
-                    : formatMoney(e.priceCents, e.currency, i18n.language),
-                  t("admin.spots", { bookings: e.bookings, capacity: e.capacity }),
-                ].join(" · ")}
-              </p>
-              <p className="text-xs text-slate-500">
-                {t("admin.bookingCloses", {
-                  date: formatInCity(e.bookingClosesAt, e.timezone, i18n.language),
-                })}
-              </p>
+        {events.data && next.length === 0 && <Empty>{t("admin.noEvents")}</Empty>}
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {next.map((e, i) => (
+            <li key={e.id}>
+              <EventCard event={e} big={i === 0} />
             </li>
           ))}
         </ul>
+        {past.length > 0 && (
+          <details className="group">
+            <summary className="cursor-pointer list-none py-2 font-bold text-muted [&::-webkit-details-marker]:hidden">
+              <span className="inline-block transition-transform group-open:rotate-90">▸</span>{" "}
+              {t("admin.pastEvents", { count: past.length })}
+            </summary>
+            <ul className="mt-2 grid gap-3 sm:grid-cols-2">
+              {past.map((e) => (
+                <li key={e.id}>
+                  <EventCard event={e} />
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </div>
 
-      <SeriesForm token={token} />
+      <div className="flex flex-col gap-3">
+        <SectionTitle>{t("admin.seriesTitle")}</SectionTitle>
+        {series.isPending && <Loading>{t("admin.loading")}</Loading>}
+        {series.isError && <p role="alert">{t("admin.loadError")}</p>}
+        {series.data?.length === 0 && <Empty>{t("admin.noSeries")}</Empty>}
+        {series.data?.map((s) => (
+          <Card key={s.id} className="flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-lg font-extrabold text-ink">{s.cityName}</h3>
+                <p className="text-muted">
+                  {t("admin.seriesLine", {
+                    weekday: t(longWeekdayKeys[s.weekday]),
+                    time: s.startTime,
+                    venue: s.venueName,
+                    capacity: s.capacity,
+                  })}
+                </p>
+              </div>
+              <Badge tone={s.status === "active" ? "good" : "neutral"}>
+                {s.status === "active" ? t("admin.active") : t("admin.inactive")}
+              </Badge>
+            </div>
+            {s.status === "active" && (
+              <AddDisclosure label={t("admin.createEvent")} closeLabel={t("admin.cancel")}>
+                {(close) => <ScheduleForm token={token} series={s} onDone={close} />}
+              </AddDisclosure>
+            )}
+          </Card>
+        ))}
+        <AddDisclosure label={t("admin.createSeries")} closeLabel={t("admin.cancel")}>
+          {(close) => <SeriesForm token={token} onDone={close} />}
+        </AddDisclosure>
+      </div>
     </section>
   );
 }

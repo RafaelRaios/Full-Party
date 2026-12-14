@@ -1,19 +1,24 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { AdminError, clearToken, readToken, saveToken, useAdminSignups } from "../admin/api";
 import { EventsPanel } from "../admin/EventsPanel";
+import { OverviewPanel } from "../admin/OverviewPanel";
 import { SignupsPanel } from "../admin/SignupsPanel";
+import { Card } from "../admin/ui";
 import { VenuesPanel } from "../admin/VenuesPanel";
-import { Field, inputClass } from "../components/Field";
+import { DieIcon } from "../components/Brand";
+import { Field, inputClass, primaryButton } from "../components/Field";
 import type { MessageKey } from "../i18n/keys";
 
-type Tab = "signups" | "venues" | "events";
+type Tab = "overview" | "signups" | "venues" | "events";
 
 const tabs: { id: Tab; label: MessageKey }[] = [
+  { id: "overview", label: "admin.tabOverview" },
   { id: "signups", label: "admin.tabSignups" },
-  { id: "venues", label: "admin.tabVenues" },
   { id: "events", label: "admin.tabEvents" },
+  { id: "venues", label: "admin.tabVenues" },
 ];
 
 function TokenForm({ onSubmit, notice }: { onSubmit: (token: string) => void; notice?: string }) {
@@ -26,29 +31,29 @@ function TokenForm({ onSubmit, notice }: { onSubmit: (token: string) => void; no
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
-      {notice && (
-        <p role="alert" className="text-rose-300">
-          {notice}
-        </p>
-      )}
-      <Field id="admin-token" label={t("admin.tokenLabel")} hint={t("admin.tokenHint")}>
-        <input
-          id="admin-token"
-          type="password"
-          autoComplete="off"
-          className={inputClass}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-        />
-      </Field>
-      <button
-        type="submit"
-        className="rounded-xl bg-amber-400 px-4 py-3 font-semibold text-slate-900"
-      >
-        {t("admin.enter")}
-      </button>
-    </form>
+    <Card className="mx-auto w-full max-w-md">
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <p className="text-muted">{t("admin.tokenIntro")}</p>
+        {notice && (
+          <p role="alert" className="rounded-2xl bg-rose-soft px-4 py-3 font-semibold text-danger">
+            {notice}
+          </p>
+        )}
+        <Field id="admin-token" label={t("admin.tokenLabel")} hint={t("admin.tokenHint")}>
+          <input
+            id="admin-token"
+            type="password"
+            autoComplete="off"
+            className={inputClass}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
+        </Field>
+        <button type="submit" className={primaryButton}>
+          {t("admin.enter")}
+        </button>
+      </form>
+    </Card>
   );
 }
 
@@ -56,7 +61,7 @@ export function AdminPage() {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [token, setToken] = useState(readToken);
-  const [tab, setTab] = useState<Tab>("signups");
+  const [tab, setTab] = useState<Tab>("overview");
   const [notice, setNotice] = useState<string>();
 
   // One request checks the token before the panels load.
@@ -80,42 +85,73 @@ export function AdminPage() {
     signOut(t("admin.unauthorized"));
   }
 
-  // The internal area keeps the dark theme (semantic tokens, src/index.css).
-  return (
-    <div className="theme-dark min-h-dvh bg-canvas text-ink">
-      <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-4 py-8">
-        <header className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold text-white">{t("admin.title")}</h1>
-          {token && (
-            <button type="button" className="text-sm text-slate-400" onClick={() => signOut()}>
-              {t("admin.logout")}
-            </button>
-          )}
-        </header>
+  const signedIn = token && failure !== "not_found";
 
+  // Same warm light theme as the app, so the team sees what people see.
+  return (
+    <div className="min-h-dvh bg-canvas text-ink">
+      <header className="border-b border-line bg-surface">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-2">
+            <DieIcon />
+            <div className="leading-tight">
+              <p className="font-extrabold text-ink">{t("brand.name")}</p>
+              <h1 className="text-sm font-semibold text-muted">{t("admin.title")}</h1>
+            </div>
+          </div>
+          <div className="flex items-center gap-1">
+            <Link
+              to="/"
+              className="rounded-full border-2 border-line px-4 py-1.5 text-sm font-bold text-ink hover:border-brand/60"
+            >
+              {t("admin.viewApp")}
+            </Link>
+            {token && (
+              <button
+                type="button"
+                className="rounded-full px-3 py-1.5 text-sm font-semibold text-muted hover:bg-raised"
+                onClick={() => signOut()}
+              >
+                {t("admin.logout")}
+              </button>
+            )}
+          </div>
+        </div>
+        {signedIn && (
+          <nav
+            className="mx-auto grid max-w-5xl grid-cols-4 gap-1 px-4 pb-2 sm:flex"
+            aria-label={t("admin.title")}
+          >
+            {tabs.map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                aria-pressed={tab === x.id}
+                onClick={() => setTab(x.id)}
+                className={[
+                  "min-h-10 rounded-full px-2 py-2 text-sm font-bold whitespace-nowrap transition-colors sm:px-4",
+                  tab === x.id ? "bg-brand text-brand-ink shadow-sm" : "text-muted hover:bg-raised",
+                ].join(" ")}
+              >
+                {t(x.label)}
+              </button>
+            ))}
+          </nav>
+        )}
+      </header>
+
+      <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6">
         {!token && <TokenForm onSubmit={signIn} notice={notice} />}
 
-        {token && failure === "not_found" && <p role="alert">{t("admin.disabled")}</p>}
+        {token && failure === "not_found" && (
+          <Card>
+            <p role="alert">{t("admin.disabled")}</p>
+          </Card>
+        )}
 
-        {token && failure !== "not_found" && (
+        {signedIn && (
           <>
-            <nav className="flex gap-2" aria-label={t("admin.title")}>
-              {tabs.map((x) => (
-                <button
-                  key={x.id}
-                  type="button"
-                  aria-pressed={tab === x.id}
-                  onClick={() => setTab(x.id)}
-                  className={
-                    tab === x.id
-                      ? "rounded-full bg-amber-400 px-4 py-2 text-sm font-semibold text-slate-900"
-                      : "rounded-full border border-slate-600 px-4 py-2 text-sm text-slate-200"
-                  }
-                >
-                  {t(x.label)}
-                </button>
-              ))}
-            </nav>
+            {tab === "overview" && <OverviewPanel token={token} onOpen={setTab} />}
             {tab === "signups" && <SignupsPanel token={token} />}
             {tab === "venues" && <VenuesPanel token={token} />}
             {tab === "events" && <EventsPanel token={token} />}

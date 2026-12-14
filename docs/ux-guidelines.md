@@ -32,7 +32,7 @@ Signup and the initial profile are free and ask for no account. When the group i
 ## 4. Warm, legible look
 
 - Light, warm background (cream), one warm brand colour (terracotta) for actions and one cool accent (teal) for information. Every text and colour pair meets WCAG AA (4.5:1 for body text).
-- Semantic colour tokens (`canvas`, `surface`, `ink`, `muted`, `brand`…) in `src/index.css`, so the internal admin area can keep a dark theme with the same components (`.theme-dark`).
+- Semantic colour tokens (`canvas`, `surface`, `ink`, `muted`, `brand`…) in `src/index.css`, shared by the whole app. The admin area uses the same warm light theme, so the team sees what people see.
 - Rounded cards, soft shadows, generous spacing; illustrations drawn in SVG, no stock photos of fake people.
 
 ## 5. Light RPG flavour, no points

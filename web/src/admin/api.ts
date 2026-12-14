@@ -181,3 +181,10 @@ export function formatInCity(iso: string, timezone: string, language: string): s
 export function formatMoney(cents: number, currency: string, language: string): string {
   return new Intl.NumberFormat(language, { style: "currency", currency }).format(cents / 100);
 }
+
+/** Events still ahead, soonest first. */
+export function upcoming(events: AdminEvent[], now = Date.now()): AdminEvent[] {
+  return events
+    .filter((e) => new Date(e.startsAt).getTime() >= now && e.status !== "cancelled")
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+}
