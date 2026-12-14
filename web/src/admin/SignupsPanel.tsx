@@ -2,11 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../api/client";
-import { inputClass } from "../components/Field";
+import { Avatar } from "../components/Avatar";
+import { chipClass, inputClass } from "../components/Field";
 import type { MessageKey } from "../i18n/keys";
 import { useCities } from "../signup/api";
 import { localized } from "../signup/validation";
 import { useAdminSignups, type SignupSummary } from "./api";
+import { personColor } from "./people";
+import { Badge, Card, Empty, Loading } from "./ui";
 import { shortWeekdayKeys } from "./weekdays";
 
 /** Every question that may hold answers, to show labels instead of raw values. */
@@ -34,11 +37,20 @@ export function SignupsPanel({ token }: { token: string }) {
   const cities = useCities();
   const questions = useAllQuestions();
   const [city, setCity] = useState("");
+  const [search, setSearch] = useState("");
 
-  if (signups.isPending) return <p className="text-slate-400">{t("admin.loading")}</p>;
+  if (signups.isPending) return <Loading>{t("admin.loading")}</Loading>;
   if (signups.isError) return <p role="alert">{t("admin.loadError")}</p>;
 
-  const shown = city ? signups.data.filter((s) => s.citySlug === city) : signups.data;
+  const term = search.trim().toLocaleLowerCase(i18n.language);
+  const shown = signups.data.filter(
+    (s) =>
+      (!city || s.citySlug === city) &&
+      (!term ||
+        [s.firstName, s.email, s.phone]
+          .filter(Boolean)
+          .some((x) => x!.toLocaleLowerCase(i18n.language).includes(term))),
+  );
 
   function answerText(s: SignupSummary): { prompt: string; values: string }[] {
     return s.answers.map((a) => {
@@ -53,64 +65,105 @@ export function SignupsPanel({ token }: { token: string }) {
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-slate-300">{t("admin.signupCount", { count: shown.length })}</p>
-        <select
-          aria-label={t("admin.city")}
-          className={`${inputClass} max-w-48`}
-          value={city}
-          onChange={(e) => setCity(e.target.value)}
+      <input
+        type="search"
+        aria-label={t("admin.search")}
+        placeholder={t("admin.search")}
+        className={inputClass}
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
+      <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label={t("admin.city")}>
+        <button
+          type="button"
+          aria-pressed={city === ""}
+          className={`${chipClass(city === "")} shrink-0`}
+          onClick={() => setCity("")}
         >
-          <option value="">{t("admin.allCities")}</option>
-          {cities.data?.map((c) => (
-            <option key={c.slug} value={c.slug}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+          {t("admin.allCities")}
+        </button>
+        {cities.data?.map((c) => (
+          <button
+            key={c.slug}
+            type="button"
+            aria-pressed={city === c.slug}
+            className={`${chipClass(city === c.slug)} shrink-0`}
+            onClick={() => setCity(c.slug)}
+          >
+            {c.name}
+          </button>
+        ))}
       </div>
-      {shown.length === 0 && <p className="text-slate-400">{t("admin.noSignups")}</p>}
-      <ul className="flex flex-col gap-3">
+      <p className="text-sm font-semibold text-muted">
+        {t("admin.signupCount", { count: shown.length })}
+      </p>
+      {shown.length === 0 && <Empty>{t("admin.noSignups")}</Empty>}
+      <ul className="grid gap-3 lg:grid-cols-2">
         {shown.map((s) => (
-          <li key={s.id} className="rounded-2xl border border-slate-700 bg-slate-900 p-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="text-lg font-semibold text-white">{s.firstName}</h3>
-              <span className="text-sm text-slate-400">
-                {s.cityName}
-                {s.age !== undefined && ` · ${t("admin.age", { age: s.age })}`}
-              </span>
-            </div>
-            <p className="text-sm text-slate-300">{s.email ?? s.phone}</p>
-            <p className="text-xs text-slate-500">
-              {t("admin.signedUpOn", {
-                date: new Date(s.createdAt).toLocaleDateString(i18n.language),
-              })}
-              {s.acquisitionChannel &&
-                ` · ${t("admin.via", {
-                  channel: t(`channel.${s.acquisitionChannel}` satisfies MessageKey),
-                })}`}
-            </p>
-            <p className="mt-2 text-sm text-slate-300">
-              <span className="text-slate-400">{t("admin.availability")}: </span>
-              {s.availability
-                .map(
-                  (a) =>
-                    `${t(shortWeekdayKeys[a.weekday])} ${t(`timeBand.${a.timeBand}` satisfies MessageKey)}`,
-                )
-                .join(" · ")}
-            </p>
-            {s.answers.length === 0 ? (
-              <p className="mt-2 text-sm text-slate-500">{t("admin.noProfile")}</p>
-            ) : (
-              <dl className="mt-2 grid gap-1 text-sm">
-                {answerText(s).map((a) => (
-                  <div key={a.prompt}>
-                    <dt className="inline text-slate-400">{a.prompt} </dt>
-                    <dd className="inline text-slate-200">{a.values}</dd>
+          <li key={s.id}>
+            <Card className="!p-0">
+              <details className="group">
+                <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
+                  <Avatar name={s.firstName} color={personColor(s.id)} size="size-12" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-lg font-extrabold text-ink">{s.firstName}</p>
+                    <p className="truncate text-sm text-muted">
+                      {s.cityName}
+                      {s.age !== undefined && ` · ${t("admin.age", { age: s.age })}`}
+                    </p>
                   </div>
-                ))}
-              </dl>
-            )}
+                  <div className="flex flex-col items-end gap-1">
+                    <span className="text-xs text-muted">
+                      {new Date(s.createdAt).toLocaleDateString(i18n.language, {
+                        day: "2-digit",
+                        month: "short",
+                      })}
+                    </span>
+                    {s.answers.length === 0 && (
+                      <Badge tone="sun">{t("admin.noProfileShort")}</Badge>
+                    )}
+                  </div>
+                  <span
+                    aria-hidden="true"
+                    className="text-muted transition-transform group-open:rotate-180"
+                  >
+                    ▾
+                  </span>
+                </summary>
+                <div className="flex flex-col gap-3 border-t border-line px-4 pt-3 pb-4 text-sm">
+                  <p className="font-semibold break-all text-ink">{s.email ?? s.phone}</p>
+                  <p className="text-muted">
+                    {t("admin.signedUpOn", {
+                      date: new Date(s.createdAt).toLocaleDateString(i18n.language),
+                    })}
+                    {s.acquisitionChannel &&
+                      ` · ${t("admin.via", {
+                        channel: t(`channel.${s.acquisitionChannel}` satisfies MessageKey),
+                      })}`}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {s.availability.map((a) => (
+                      <Badge key={`${a.weekday}-${a.timeBand}`} tone="good">
+                        {t(shortWeekdayKeys[a.weekday])} ·{" "}
+                        {t(`timeBand.${a.timeBand}` satisfies MessageKey)}
+                      </Badge>
+                    ))}
+                  </div>
+                  {s.answers.length === 0 ? (
+                    <p className="text-muted">{t("admin.noProfile")}</p>
+                  ) : (
+                    <dl className="grid gap-2">
+                      {answerText(s).map((a) => (
+                        <div key={a.prompt} className="rounded-2xl bg-raised px-3 py-2">
+                          <dt className="text-xs text-muted">{a.prompt}</dt>
+                          <dd className="font-semibold text-ink">{a.values}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                </div>
+              </details>
+            </Card>
           </li>
         ))}
       </ul>

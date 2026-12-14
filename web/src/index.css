@@ -2,7 +2,7 @@
 
 /*
  * Semantic colour tokens (docs/ux-guidelines.md). Components use these names,
- * so the admin area can switch to a dark theme with .theme-dark.
+ * never raw palette colours, so the whole app (admin included) stays consistent.
  * Text pairs meet WCAG AA: ink, muted, brand and accent on canvas or surface.
  */
 :root {
@@ -23,22 +23,6 @@
   --sun-soft: #fef3c7;
   --rose-soft: #ffe4e6;
   --sky-soft: #e0f2fe;
-}
-
-.theme-dark {
-  --canvas: #0f172a;
-  --surface: #1e293b;
-  --raised: #1e293b;
-  --ink: #f1f5f9;
-  --muted: #94a3b8;
-  --line: #475569;
-  --brand: #fbbf24;
-  --brand-hover: #fcd34d;
-  --brand-ink: #0f172a;
-  --brand-soft: #422006;
-  --accent: #5eead4;
-  --accent-soft: #134e4a;
-  --danger: #fda4af;
 }
 
 @theme inline {
