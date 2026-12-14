@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { BasicsForm, ProfileQuestion } from "./types";
 import {
   ageOn,
+  birthDateBounds,
   isEmail,
   localized,
   normalizePhone,
@@ -24,6 +25,10 @@ describe("normalizePhone", () => {
   test.each(["", "1234", "+0 11 91234-5678", "abc"])("rejects %j", (input) => {
     expect(normalizePhone(input)).toBeNull();
   });
+});
+
+test("the birth date picker only offers adults, up to 120 years old", () => {
+  expect(birthDateBounds(new Date(2026, 11, 14))).toEqual({ min: "1906-12-14", max: "2008-12-14" });
 });
 
 test("isEmail", () => {

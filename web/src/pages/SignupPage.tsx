@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { AvailabilityPicker } from "../components/AvailabilityPicker";
+import { BirthDatePicker } from "../components/BirthDatePicker";
 import { Brand } from "../components/Brand";
 import { Field, chipClass, inputClass, primaryButton, secondaryButton } from "../components/Field";
 import { CharacterSheet } from "../components/CharacterSheet";
@@ -19,6 +20,7 @@ import {
   type TimeBand,
 } from "../signup/types";
 import {
+  birthDateBounds,
   normalizePhone,
   validateBasics,
   validateProfile,
@@ -295,22 +297,15 @@ export function SignupPage() {
             </select>
           </Field>
 
-          <Field
+          <BirthDatePicker
             id="birthDate"
             label={t("signup.birthDate")}
             hint={t("signup.birthDateHint")}
             error={message("birthDate", e.birthDate)}
-          >
-            <input
-              id="birthDate"
-              type="date"
-              autoComplete="bday"
-              className={inputClass}
-              aria-invalid={Boolean(e.birthDate)}
-              value={basics.birthDate}
-              onChange={(ev) => setBasics({ ...basics, birthDate: ev.target.value })}
-            />
-          </Field>
+            value={basics.birthDate}
+            onChange={(birthDate) => setBasics({ ...basics, birthDate })}
+            {...birthDateBounds(today())}
+          />
 
           <div className="flex flex-col gap-2">
             <span className="text-sm font-semibold text-ink">{t("signup.availability")}</span>

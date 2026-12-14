@@ -2,6 +2,26 @@ import type { BasicsForm, FieldErrorCode, ProfileForm, ProfileQuestion } from ".
 
 const e164 = /^\+[1-9][0-9]{7,14}$/;
 const MIN_AGE = 18;
+const MAX_AGE = 120;
+
+/** yyyy-mm-dd in local time, the format of <input type="date">. */
+function isoDate(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/**
+ * The birth dates the date picker offers: only people who are 18 or older
+ * today (max) and at most 120 (min). Validation still checks typed dates.
+ */
+export function birthDateBounds(today: Date): { min: string; max: string } {
+  const yearsAgo = (years: number) => {
+    const d = new Date(today);
+    d.setFullYear(d.getFullYear() - years);
+    return d;
+  };
+  return { min: isoDate(yearsAgo(MAX_AGE)), max: isoDate(yearsAgo(MIN_AGE)) };
+}
 
 /**
  * Turns what people type into E.164. Brazilian numbers without the country
@@ -60,7 +80,7 @@ export function validateBasics(form: BasicsForm, today: Date): BasicsErrors {
 
   const age = ageOn(form.birthDate, today);
   if (!form.birthDate) errors.birthDate = "required";
-  else if (age === null || age < 0 || age > 120) errors.birthDate = "invalid";
+  else if (age === null || age < 0 || age > MAX_AGE) errors.birthDate = "invalid";
   else if (age < MIN_AGE) errors.birthDate = "too_young";
 
   if (form.availability.length === 0) errors.availability = "required";
