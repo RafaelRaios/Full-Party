@@ -1,0 +1,10 @@
+package: httpapi
+generate:
+  std-http-server: true
+  strict-server: true
+  models: true
+output: internal/httpapi/api.gen.go
+output-options:
+  skip-prune: true
+compatibility:
+  always-prefix-enum-values: true
