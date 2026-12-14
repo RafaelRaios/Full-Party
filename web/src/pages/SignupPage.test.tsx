@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -107,9 +107,9 @@ async function fillBasics(
     await user.type(screen.getByLabelText("E-mail"), "ana@example.com");
   }
   await user.selectOptions(screen.getByLabelText("Cidade"), opts.city ?? "sao-paulo");
-  fireEvent.change(screen.getByLabelText("Data de nascimento"), {
-    target: { value: "1998-05-20" },
-  });
+  await user.selectOptions(screen.getByLabelText("Dia"), "20");
+  await user.selectOptions(screen.getByLabelText("Mês"), "05");
+  await user.selectOptions(screen.getByLabelText("Ano"), "1998");
   await user.click(screen.getByRole("button", { name: "Qui · Começo da noite" }));
   await user.click(screen.getByRole("button", { name: "Continuar" }));
 }
