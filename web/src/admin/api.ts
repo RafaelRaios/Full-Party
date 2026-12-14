@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
+import { isDemo } from "../demo/mode";
 
 type Schemas = components["schemas"];
 export type SignupSummary = Schemas["SignupSummary"];
@@ -28,6 +29,8 @@ export const venueKinds: VenueKind[] = [
 const storageKey = "admin-token";
 
 export function readToken(): string {
+  // The demo admin opens without a token; the mock accepts any.
+  if (isDemo) return sessionStorage.getItem(storageKey) ?? "demo";
   return sessionStorage.getItem(storageKey) ?? "";
 }
 
