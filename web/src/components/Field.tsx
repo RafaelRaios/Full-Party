@@ -32,7 +32,7 @@ export const inputClass =
 
 export function chipClass(selected: boolean): string {
   return [
-    "min-h-11 rounded-full border px-4 py-2 text-sm font-medium transition-colors active:scale-[0.98]",
+    "min-h-11 rounded-full border-2 px-4 py-2 text-sm font-semibold transition-colors active:scale-[0.98]",
     selected
       ? "border-brand bg-brand text-brand-ink shadow-sm"
       : "border-line bg-surface text-ink hover:border-brand/60",
@@ -40,7 +40,7 @@ export function chipClass(selected: boolean): string {
 }
 
 export const primaryButton =
-  "inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-brand px-5 py-3 text-base font-semibold text-brand-ink shadow-sm transition-colors hover:bg-brand-hover active:scale-[0.99] disabled:opacity-60";
+  "inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-brand px-6 py-3 text-base font-bold text-brand-ink shadow-sm transition-colors hover:bg-brand-hover active:scale-[0.99] disabled:opacity-60";
 
 export const secondaryButton =
-  "inline-flex min-h-12 items-center justify-center rounded-2xl border border-line bg-surface px-5 py-3 text-base font-medium text-ink hover:border-brand/60";
+  "inline-flex min-h-12 items-center justify-center rounded-full border-2 border-line bg-surface px-6 py-3 text-base font-bold text-ink hover:border-brand/60";

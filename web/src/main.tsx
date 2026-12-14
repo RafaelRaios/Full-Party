@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { DemoBanner } from "./demo/DemoBanner";
 import { demoBase, isDemo } from "./demo/mode";
+import "@fontsource-variable/nunito";
 import "./i18n";
 import "./index.css";
 import { ScrollToTop } from "./components/ScrollToTop";

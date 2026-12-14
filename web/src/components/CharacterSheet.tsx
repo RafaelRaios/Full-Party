@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { ProfileQuestion } from "../signup/types";
 import { localized } from "../signup/validation";
+import { Avatar } from "./Avatar";
 import { DieIcon } from "./Brand";
 import { partyTitle, sheetRows } from "./partyTitle";
 
@@ -21,14 +22,12 @@ export function CharacterSheet({ name, questions, answers }: Props) {
   return (
     <section
       aria-labelledby="sheet-title"
-      className="pop-in relative overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-sm"
+      className="pop-in relative overflow-hidden rounded-[2rem] border border-line bg-surface p-5 shadow-sm"
     >
       <DieIcon className="absolute -top-3 -right-3 size-20 opacity-10" />
       <p className="text-xs font-bold tracking-wide text-accent uppercase">{t("sheet.label")}</p>
       <div className="mt-2 flex items-center gap-3">
-        <span className="flex size-12 items-center justify-center rounded-2xl bg-brand text-xl font-extrabold text-brand-ink">
-          {name.slice(0, 1).toUpperCase()}
-        </span>
+        <Avatar name={name} color="var(--brand)" size="size-14" />
         <div>
           <h2 id="sheet-title" className="text-xl font-extrabold text-ink">
             {name}

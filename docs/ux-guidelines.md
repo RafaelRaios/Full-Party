@@ -11,6 +11,10 @@ Joining a table of strangers feels risky. The interface must lower that fear bef
 - **Show safety as facts, not adjectives.** Public venues, small groups (4 to 6), first names only, each person pays for their own order, a first meetup that is free. Safety is the first concern people raise about meeting strangers from an app ([participatory design study](https://par.nsf.gov/servlets/purl/10463397)).
 - **Reveal the group gradually.** Date and place first, then who is coming and what the group has in common, then an ice-breaker. Each reveal answers the next worry ("will I fit in?") right before it comes up.
 
+## 1b. Ask for the account and the payment at the reveal
+
+Signup and the initial profile are free and ask for no account. When the group is formed, the person sees the day, the time, the neighbourhood and what the group has in common, with the venue and the faces blurred; finishing the account (Google or e-mail link) and paying reveals the rest. The ask comes after the person has invested time and seen that the group is real, and it also makes extra accounts worthless for getting a free meetup. Keep the teaser honest: what is shown before paying is true, and the price is visible before the ask.
+
 ## 2. Mobile first, thumb first
 
 - One column, one main action per screen, and that action within thumb reach: a sticky bar at the bottom on small screens ([Smashing Magazine](https://www.smashingmagazine.com/2018/08/best-practices-for-mobile-form-design), [HubSpot](https://blog.hubspot.com/marketing/mobile-form-design)).

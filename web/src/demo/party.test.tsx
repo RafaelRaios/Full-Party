@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, test } from "vitest";
@@ -12,6 +12,7 @@ const now = new Date("2026-12-14T15:00:00Z"); // a Monday
 
 beforeEach(() => {
   void i18n.changeLanguage("pt-BR");
+  sessionStorage.clear();
 });
 
 test("the demo party meets on the coming Thursday at 19:30 in São Paulo", () => {
@@ -44,8 +45,38 @@ test("the card leads to the group page", () => {
       <PartyCard party={demoParty()} />
     </MemoryRouter>,
   );
-  const link = screen.getByRole("link", { name: "Ver a sua mesa: data, local e quem vai" });
+  const link = screen.getByRole("link", { name: "Ver a sua mesa e revelar local e quem vai" });
   expect(link).toHaveAttribute("href", "/encontro");
+});
+
+test("before the reveal, the venue and names stay hidden and the price is shown", () => {
+  render(
+    <MemoryRouter>
+      <GroupPage />
+    </MemoryRouter>,
+  );
+  expect(screen.queryByText("Taverna do Dado")).not.toBeInTheDocument();
+  expect(screen.queryByText("Ana")).not.toBeInTheDocument();
+  expect(screen.getByText("Alma da festa")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Revelar minha mesa · R\$\s?29,90/ })).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Adicionar à agenda" })).not.toBeInTheDocument();
+});
+
+test("finishing the account and paying (simulated) reveals the table", async () => {
+  const user = userEvent.setup();
+  render(
+    <MemoryRouter>
+      <GroupPage />
+    </MemoryRouter>,
+  );
+  await user.click(screen.getByRole("button", { name: /Revelar minha mesa/ }));
+  const dialog = screen.getByRole("dialog", { name: "Falta pouco para conhecer sua mesa" });
+  await user.click(within(dialog).getByRole("button", { name: "Continuar com Google" }));
+  await user.click(screen.getByRole("radio", { name: "Cartão" }));
+  await user.click(screen.getByRole("button", { name: /Pagar R\$\s?29,90/ }));
+  await waitFor(() => expect(screen.getByText("Taverna do Dado")).toBeInTheDocument());
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByText("Ana")).toBeInTheDocument();
 });
 
 test("the group page shows who is coming, what they share and an ice-breaker", async () => {
@@ -55,6 +86,7 @@ test("the group page shows who is coming, what they share and an ice-breaker", a
       <GroupPage />
     </MemoryRouter>,
   );
+  await user.click(screen.getByRole("button", { name: "Pular e ver revelado (só na demo)" }));
 
   const who = screen.getByRole("heading", { name: "Quem vai (5)" }).closest("section")!;
   expect(within(who).getAllByRole("listitem")).toHaveLength(5);

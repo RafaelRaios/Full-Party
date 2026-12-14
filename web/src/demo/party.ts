@@ -19,6 +19,8 @@ export interface Party {
   address: string;
   cityName: string;
   durationMinutes: number;
+  priceCents: number;
+  currency: string;
   members: PartyMember[];
 }
 
@@ -32,6 +34,8 @@ export function demoParty(now = new Date()): Party {
     address: "Rua Fictícia, 123",
     cityName: "São Paulo",
     durationMinutes: 180,
+    priceCents: 2990,
+    currency: "BRL",
     members: [
       {
         firstName: "Você",
