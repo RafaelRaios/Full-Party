@@ -178,6 +178,10 @@ const enUS: Messages = {
     wrong_weekday: "The date is not on the weekday of the slot.",
     in_past: "That date has passed.",
   },
+  demo: {
+    banner: "Demo with made-up data. Nothing is saved: reloading the page starts over.",
+    admin: "See the admin area",
+  },
 };
 
 export default enUS;

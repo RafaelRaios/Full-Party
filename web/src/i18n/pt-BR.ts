@@ -176,6 +176,10 @@ const ptBR = {
     wrong_weekday: "A data não cai no dia da semana do horário.",
     in_past: "Essa data já passou.",
   },
+  demo: {
+    banner: "Demonstração com dados fictícios. Nada é salvo: recarregar a página volta ao início.",
+    admin: "Ver o painel de administração",
+  },
 } as const;
 
 export default ptBR;
