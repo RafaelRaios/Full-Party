@@ -1,5 +1,60 @@
 @import "tailwindcss";
 
+/*
+ * Semantic colour tokens (docs/ux-guidelines.md). Components use these names,
+ * so the admin area can switch to a dark theme with .theme-dark.
+ * Text pairs meet WCAG AA: ink, muted, brand and accent on canvas or surface.
+ */
+:root {
+  --canvas: #fff7ee;
+  --surface: #ffffff;
+  --raised: #fbefe3;
+  --ink: #2a211c;
+  --muted: #6b5e55;
+  --line: #e7d8c9;
+  --brand: #c2410c;
+  --brand-hover: #9a3412;
+  --brand-ink: #ffffff;
+  --brand-soft: #ffedd5;
+  --accent: #0f766e;
+  --accent-soft: #d5f5ef;
+  --danger: #b42318;
+  --gold: #f59e0b;
+}
+
+.theme-dark {
+  --canvas: #0f172a;
+  --surface: #1e293b;
+  --raised: #1e293b;
+  --ink: #f1f5f9;
+  --muted: #94a3b8;
+  --line: #475569;
+  --brand: #fbbf24;
+  --brand-hover: #fcd34d;
+  --brand-ink: #0f172a;
+  --brand-soft: #422006;
+  --accent: #5eead4;
+  --accent-soft: #134e4a;
+  --danger: #fda4af;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-gold: var(--gold);
+}
+
 html,
 body,
 #root {
@@ -8,7 +63,42 @@ body,
 
 body {
   margin: 0;
-  background: #0f172a;
-  color: #e2e8f0;
+  background: var(--canvas);
+  color: var(--ink);
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Entrances: short and one at a time (docs/ux-guidelines.md, section 6). */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pop-in {
+  animation: pop-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* The group card grows into the group page (View Transitions API). */
+::view-transition-group(party-card) {
+  animation-duration: 340ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-in {
+    animation: none;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }

@@ -12,13 +12,13 @@ interface FieldProps {
 export function Field({ id, label, error, hint, children }: FieldProps) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-slate-200">
+      <label htmlFor={id} className="text-sm font-semibold text-ink">
         {label}
       </label>
       {children}
-      {hint && !error && <p className="text-xs text-slate-400">{hint}</p>}
+      {hint && !error && <p className="text-sm text-muted">{hint}</p>}
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-sm text-rose-300">
+        <p id={`${id}-error`} role="alert" className="text-sm font-medium text-danger">
           {error}
         </p>
       )}
@@ -26,14 +26,21 @@ export function Field({ id, label, error, hint, children }: FieldProps) {
   );
 }
 
+// Inputs are 48 px tall: an easy thumb target (docs/ux-guidelines.md, section 2).
 export const inputClass =
-  "w-full rounded-xl border border-slate-600 bg-slate-800 px-3 py-2.5 text-base text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none aria-[invalid=true]:border-rose-400";
+  "min-h-12 w-full rounded-2xl border border-line bg-surface px-4 py-3 text-base text-ink placeholder:text-muted/70 focus:border-brand focus:ring-4 focus:ring-brand/15 focus:outline-none aria-[invalid=true]:border-danger";
 
 export function chipClass(selected: boolean): string {
   return [
-    "rounded-full border px-3 py-2 text-sm transition-colors",
+    "min-h-11 rounded-full border px-4 py-2 text-sm font-medium transition-colors active:scale-[0.98]",
     selected
-      ? "border-amber-400 bg-amber-400 font-medium text-slate-900"
-      : "border-slate-600 bg-slate-800 text-slate-200 hover:border-slate-400",
+      ? "border-brand bg-brand text-brand-ink shadow-sm"
+      : "border-line bg-surface text-ink hover:border-brand/60",
   ].join(" ");
 }
+
+export const primaryButton =
+  "inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-brand px-5 py-3 text-base font-semibold text-brand-ink shadow-sm transition-colors hover:bg-brand-hover active:scale-[0.99] disabled:opacity-60";
+
+export const secondaryButton =
+  "inline-flex min-h-12 items-center justify-center rounded-2xl border border-line bg-surface px-5 py-3 text-base font-medium text-ink hover:border-brand/60";

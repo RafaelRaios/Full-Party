@@ -32,11 +32,11 @@ export function QuestionField({ question, value, onChange, error }: Props) {
     <fieldset
       aria-describedby={error ? `${id}-error` : undefined}
       aria-invalid={Boolean(error)}
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-3 rounded-3xl border border-line bg-surface p-4 shadow-sm"
     >
-      <legend className="mb-2 text-base font-medium text-slate-100">
+      <legend className="float-left mb-3 w-full text-base font-semibold text-ink">
         {localized(question.prompt, i18n.language)}
-        <span className="ml-2 text-xs font-normal text-slate-400">
+        <span className="mt-0.5 block text-sm font-normal text-muted">
           {multi && question.maxChoices !== undefined
             ? t("signup.chooseUpTo", { count: question.maxChoices })
             : multi
@@ -48,7 +48,8 @@ export function QuestionField({ question, value, onChange, error }: Props) {
         role={multi ? "group" : "radiogroup"}
         aria-label={localized(question.prompt, i18n.language)}
         className={
-          question.answerType === "scale" ? "grid grid-cols-1 gap-2" : "flex flex-wrap gap-2"
+          "clear-left " +
+          (question.answerType === "scale" ? "grid grid-cols-1 gap-2" : "flex flex-wrap gap-2")
         }
       >
         {question.options.map((option) => {
@@ -70,7 +71,7 @@ export function QuestionField({ question, value, onChange, error }: Props) {
         })}
       </div>
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-sm text-rose-300">
+        <p id={`${id}-error`} role="alert" className="text-sm font-medium text-danger">
           {error}
         </p>
       )}

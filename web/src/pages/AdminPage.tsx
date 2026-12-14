@@ -80,45 +80,48 @@ export function AdminPage() {
     signOut(t("admin.unauthorized"));
   }
 
+  // The internal area keeps the dark theme (semantic tokens, src/index.css).
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-4 py-8">
-      <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-white">{t("admin.title")}</h1>
-        {token && (
-          <button type="button" className="text-sm text-slate-400" onClick={() => signOut()}>
-            {t("admin.logout")}
-          </button>
+    <div className="theme-dark min-h-dvh bg-canvas text-ink">
+      <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-6 px-4 py-8">
+        <header className="flex items-center justify-between">
+          <h1 className="text-2xl font-semibold text-white">{t("admin.title")}</h1>
+          {token && (
+            <button type="button" className="text-sm text-slate-400" onClick={() => signOut()}>
+              {t("admin.logout")}
+            </button>
+          )}
+        </header>
+
+        {!token && <TokenForm onSubmit={signIn} notice={notice} />}
+
+        {token && failure === "not_found" && <p role="alert">{t("admin.disabled")}</p>}
+
+        {token && failure !== "not_found" && (
+          <>
+            <nav className="flex gap-2" aria-label={t("admin.title")}>
+              {tabs.map((x) => (
+                <button
+                  key={x.id}
+                  type="button"
+                  aria-pressed={tab === x.id}
+                  onClick={() => setTab(x.id)}
+                  className={
+                    tab === x.id
+                      ? "rounded-full bg-amber-400 px-4 py-2 text-sm font-semibold text-slate-900"
+                      : "rounded-full border border-slate-600 px-4 py-2 text-sm text-slate-200"
+                  }
+                >
+                  {t(x.label)}
+                </button>
+              ))}
+            </nav>
+            {tab === "signups" && <SignupsPanel token={token} />}
+            {tab === "venues" && <VenuesPanel token={token} />}
+            {tab === "events" && <EventsPanel token={token} />}
+          </>
         )}
-      </header>
-
-      {!token && <TokenForm onSubmit={signIn} notice={notice} />}
-
-      {token && failure === "not_found" && <p role="alert">{t("admin.disabled")}</p>}
-
-      {token && failure !== "not_found" && (
-        <>
-          <nav className="flex gap-2" aria-label={t("admin.title")}>
-            {tabs.map((x) => (
-              <button
-                key={x.id}
-                type="button"
-                aria-pressed={tab === x.id}
-                onClick={() => setTab(x.id)}
-                className={
-                  tab === x.id
-                    ? "rounded-full bg-amber-400 px-4 py-2 text-sm font-semibold text-slate-900"
-                    : "rounded-full border border-slate-600 px-4 py-2 text-sm text-slate-200"
-                }
-              >
-                {t(x.label)}
-              </button>
-            ))}
-          </nav>
-          {tab === "signups" && <SignupsPanel token={token} />}
-          {tab === "venues" && <VenuesPanel token={token} />}
-          {tab === "events" && <EventsPanel token={token} />}
-        </>
-      )}
-    </main>
+      </main>
+    </div>
   );
 }
