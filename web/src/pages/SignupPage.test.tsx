@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import i18n from "../i18n";
 import { SignupPage } from "./SignupPage";
@@ -86,7 +87,9 @@ function renderSignup() {
   });
   render(
     <QueryClientProvider client={client}>
-      <SignupPage />
+      <MemoryRouter>
+        <SignupPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
   return userEvent.setup();
@@ -147,6 +150,9 @@ test("signs up with e-mail and the initial profile", async () => {
 
   expect(await screen.findByText("Tudo certo, Ana!")).toBeInTheDocument();
   expect(screen.getByText(/próximo encontro em São Paulo/)).toBeInTheDocument();
+  // The answers come back as a character sheet.
+  expect(screen.getByRole("heading", { name: "Ana" })).toBeInTheDocument();
+  expect(screen.getByText("Sua ficha")).toBeInTheDocument();
   expect(posted).toEqual([
     {
       firstName: "Ana Maria",

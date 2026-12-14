@@ -6,7 +6,9 @@ import { DemoBanner } from "./demo/DemoBanner";
 import { demoBase, isDemo } from "./demo/mode";
 import "./i18n";
 import "./index.css";
+import { ScrollToTop } from "./components/ScrollToTop";
 import { AdminPage } from "./pages/AdminPage";
+import { GroupPage } from "./pages/GroupPage";
 import { HomePage } from "./pages/HomePage";
 import { SignupPage } from "./pages/SignupPage";
 
@@ -17,11 +19,14 @@ createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={queryClient}>
       {/* Under /demo the same pages run on mocked data (src/demo). */}
       <BrowserRouter basename={isDemo ? demoBase : undefined}>
+        <ScrollToTop />
         {isDemo && <DemoBanner />}
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/cadastro" element={<SignupPage />} />
           <Route path="/admin" element={<AdminPage />} />
+          {/* Matching is not in the API yet: the group view exists only in the demo. */}
+          {isDemo && <Route path="/encontro" element={<GroupPage />} />}
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>
